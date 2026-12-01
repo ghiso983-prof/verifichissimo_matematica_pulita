@@ -13,7 +13,7 @@ FAMIGLIe = (
     "metodi/visualizzazione.py",
 )
 
-GUIDA = Path(__file__).resolve().parent / "guida_ai_librerie.txt"
+GUIDA = Path(__file__).resolve().parent.parent / "GUIDA_AI_CREAZIONE_LIBRERIE.txt"
 
 
 def _firma_funzione(nodo: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
@@ -95,15 +95,31 @@ def _genera_guida(radice: Path | None = None) -> Path:
             modulo = relativo.replace("/", ".").removesuffix(".py")
             righe.append("- Dichiarazione: `METODO " + nome + " DA " + modulo + "`")
             righe.append("")
-    destinazione = radice / "Configurazione" / "guida_ai_librerie.txt"
+    destinazione = radice / "GUIDA_AI_CREAZIONE_LIBRERIE.txt"
     destinazione.parent.mkdir(parents=True, exist_ok=True)
     destinazione.write_text("\n".join(righe).rstrip() + "\n", encoding="utf-8")
+    vecchio = radice / "Configurazione" / "guida_ai_librerie.txt"
+    try:
+        if vecchio.is_file():
+            vecchio.unlink()
+    except OSError:
+        pass
     return destinazione
 
 
 def aggiorna_guida_ai_librerie() -> Path:
     """Nome pubblico richiesto dai servizi Verifichissimo."""
     return _genera_guida(Path(__file__).resolve().parent.parent)
+
+
+def leggi_guida_ai_librerie(radice: Path | None = None) -> str:
+    """Aggiorna la guida e restituisce il testo completo."""
+    radice_effettiva = (
+        Path(radice).resolve() if radice is not None else Path(__file__).resolve().parent.parent
+    )
+    _genera_guida(radice_effettiva)
+    destinazione = radice_effettiva / "GUIDA_AI_CREAZIONE_LIBRERIE.txt"
+    return destinazione.read_text(encoding="utf-8")
 
 
 if __name__ == "__main__":

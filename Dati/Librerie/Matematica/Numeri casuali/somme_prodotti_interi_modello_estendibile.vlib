@@ -1,4 +1,4 @@
-LIBRERIA somme_prodotti_interi
+LIBRERIA somme_prodotti_interi_modello_estendibile
   NOME "Somme e prodotti di interi"
   DESCRIZIONE "Espressioni numeriche con somme, prodotti e parentesi, predisposte per l'estensione a frazioni e polinomi."
   VERSIONE 1

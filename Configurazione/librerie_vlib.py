@@ -243,13 +243,9 @@ ESECUTORE_VLIB = EsecutoreLibrerieVlb()
 
 def genera_contesto_ai(radice: Path, librerie: Any = None) -> str:
     """Genera il prontuario statico per la creazione di librerie VLB."""
-    return (
-        "# Contesto VLB di Verifichissimo\n\n"
-        "Usare esclusivamente file `*.vlib` con sezioni LIBRERIA, "
-        "METODI ESTERNI, ESERCIZIO e blocchi CODICE.\n"
-        "I metodi condivisi sono in metodi/calcoli.py, metodi/generazione.py, "
-        "metodi/svolgimento.py e metodi/visualizzazione.py.\n"
-    )
+    from Configurazione.guida_ai_librerie import leggi_guida_ai_librerie
+
+    return leggi_guida_ai_librerie(radice)
 
 
 def carica_libreria_vlib(

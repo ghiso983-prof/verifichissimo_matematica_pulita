@@ -1,21 +1,32 @@
 """Passaggi intermedi didattici per somme e prodotti di interi."""
 
+from fractions import Fraction
+
 from .calcoli import (
     _copia_elemento,
     calcolo_totale,
+    frac,
     gruppo,
     numero,
 )
 from .visualizzazione import mostra_espressione
 
 
+def _nodo_numerico(valore: int | Fraction) -> dict:
+    if isinstance(valore, Fraction):
+        return numero(frac(valore.numerator, valore.denominator))
+    return numero(valore)
+
+
 def _nega_elemento(x: dict) -> dict:
     n = _copia_elemento(x)
     if n["tipo"] == "numero":
         n["valore"] = -n["valore"]
+    elif n["tipo"] == "frac":
+        n["segno"] *= -1
     elif n["tipo"] == "prodotto" and n["fattori"]:
         from .calcoli import valore_elemento
-        n["fattori"][0] = numero(-valore_elemento(n["fattori"][0]))
+        n["fattori"][0] = _nodo_numerico(-valore_elemento(n["fattori"][0]))
     elif n["tipo"] == "gruppo":
         n["segno"] *= -1
     return n
@@ -55,7 +66,7 @@ def _prodotti_svolti(v: list[dict]) -> list[dict]:
     for x in v:
         if x["tipo"] == "prodotto":
             from .calcoli import valore_elemento
-            risultato.append(numero(valore_elemento(x)))
+            risultato.append(_nodo_numerico(valore_elemento(x)))
         elif x["tipo"] == "gruppo":
             interno = _prodotti_svolti(x["elementi"])
             risultato.append(gruppo(interno, x.get("segno", 1)))
@@ -70,7 +81,7 @@ def _passaggio_prodotto_singolo(vettore: list[dict]) -> list[dict]:
     for i, x in enumerate(nuovo):
         if x["tipo"] == "prodotto":
             from .calcoli import valore_elemento
-            nuovo[i] = numero(valore_elemento(x))
+            nuovo[i] = _nodo_numerico(valore_elemento(x))
             return nuovo
     return nuovo
 
@@ -93,7 +104,7 @@ def svolgimento_passo_passo(v: list[dict]) -> list[dict]:
     for i, x in enumerate(nuovo):
         if x["tipo"] == "gruppo":
             interno = svolgimento_passo_passo(x["elementi"])
-            if len(interno) == 1 and interno[0]["tipo"] == "numero":
+            if len(interno) == 1 and interno[0]["tipo"] in ("numero", "frac"):
                 nuovo[i] = interno[0]
             else:
                 nuovo[i] = gruppo(interno)
@@ -101,12 +112,12 @@ def svolgimento_passo_passo(v: list[dict]) -> list[dict]:
     for i, x in enumerate(nuovo):
         if x["tipo"] == "prodotto":
             from .calcoli import valore_elemento
-            nuovo[i] = numero(valore_elemento(x))
+            nuovo[i] = _nodo_numerico(valore_elemento(x))
             return nuovo
     if len(nuovo) > 1:
         from .calcoli import valore_elemento
         nuovo = [
-            numero(valore_elemento(nuovo[0]) + valore_elemento(nuovo[1]))
+            _nodo_numerico(valore_elemento(nuovo[0]) + valore_elemento(nuovo[1]))
         ] + nuovo[2:]
     return nuovo
 
@@ -131,15 +142,15 @@ def svolgimento_stesso_livello(v: list[dict]) -> list[dict]:
     if any(x["tipo"] == "gruppo" for x in nuovo):
         from .calcoli import valore_elemento
         return [
-            numero(valore_elemento(x)) if x["tipo"] == "gruppo"
+            _nodo_numerico(valore_elemento(x)) if x["tipo"] == "gruppo"
             else _copia_elemento(x)
             for x in nuovo
         ]
-    return [numero(calcolo_totale(nuovo))]
+    return [_nodo_numerico(calcolo_totale(nuovo))]
 
 
 def _completo(v: list[dict]) -> bool:
-    return len(v) == 1 and v[0]["tipo"] == "numero"
+    return len(v) == 1 and v[0]["tipo"] in ("numero", "frac")
 
 
 def _soluzione_passaggi(v: list[dict], modalita: str) -> str:
