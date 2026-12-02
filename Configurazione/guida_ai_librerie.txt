@@ -142,7 +142,9 @@ FINE LIBRERIA
   I denominatori sono potenze di un primo oppure prodotti di due primi
   distinti, costruiti sui primi di base ``2, 3, 5, 7``. Il valore ``1`` non
   compare: le frazioni generate restano frazioni proprie o improprie, non
-  interi camuffati.
+  interi camuffati. Un denominatore composto è ammesso solo se il suo MCM con
+  l'altro fattore resta entro ``max_den``: il vincolo è quindi coerente con
+  quello applicato a ``genera_denominatore`` e con l'MCM dell'espressione.
   
   Parametri:
       max_den: int - Denominatore massimo consentito.
@@ -151,13 +153,18 @@ FINE LIBRERIA
       list[int] - Denominatori ammessi, ordinati e senza duplicati.
   
   Esempio:
-      denominatori_ammessi(12) restituisce [2, 3, 4, 5, 6, 7, 8, 9, 10]
+      denominatori_ammessi(12) restituisce [2, 3, 4, 5, 6, 7, 8, 9, 10, 12]
 - Dichiarazione: `METODO denominatori_ammessi DA metodi.generazione`
 
 ### genera_denominatore
 - Firma: `max_den: int=60, mcm_corrente: int=1, includi_interi: bool=False -> int`
 - Docstring:
   Estrae un denominatore ammesso rispettando il minimo comune multiplo.
+  
+  Il denominatore estratto è già il denominatore ridotto del termine. La
+  compatibilità usa ``math.lcm(mcm_corrente, denominatore)`` e non il
+  semplice prodotto dei fattori, così anche i denominatori composti restano
+  entro ``max_den`` e non producono espressioni fuori scala.
   
   Parametri:
       max_den: int - Denominatore massimo consentito.
@@ -182,6 +189,12 @@ FINE LIBRERIA
   primo oppure il prodotto di due primi, entro ``max_den``. Il nodo conserva
   numeratore e denominatore originali, così la semplificazione può essere
   mostrata come passaggio separato.
+  
+  Il vincolo di scala usa il denominatore ridotto ``d / gcd(n, d)``: è quello
+  che resterà dopo la semplificazione e che deve rispettare sia ``max_den``
+  sia ``math.lcm(mcm_corrente, denominatore)``. Il numeratore ridotto non può
+  superare il denominatore ridotto per ``max_den``, così anche con
+  ``max_den`` piccolo il risultato resta leggibile.
   
   Parametri:
       max_den: int - Denominatore massimo consentito.
@@ -209,6 +222,11 @@ FINE LIBRERIA
   risultato non deve diventare un intero, salvo richiesta esplicita. Se i
   limiti non consentono due fattori frazionari non interi, uno dei fattori
   può essere un intero, così il prodotto resta comunque rappresentabile.
+  
+  Il controllo usa il denominatore ridotto del prodotto, non quelli grezzi
+  dei due fattori: una semplificazione incrociata non deve essere scartata e
+  l'MCM restituito al chiamante coincide sempre con quello che comparirà
+  nello svolgimento.
   
   Parametri:
       max_den: int - Limite per i denominatori dei fattori e del prodotto.
@@ -323,7 +341,10 @@ FINE LIBRERIA
   Genera un'espressione con una parentesi interna valida.
   
   In modalità frazioni la parentesi contiene una nuova espressione
-  frazionaria casuale, sempre con denominatori entro ``max_den``.
+  frazionaria casuale, sempre con denominatori entro ``max_den``. Dopo
+  l'inserimento del gruppo vengono controllati sia il denominatore del
+  valore totale sia l'MCM ridotto dell'intera espressione: una parentesi
+  interna non può quindi alzare la scala oltre il limite.
   
   Parametri:
       escludi_zero: bool - Se vero, evita termini e risultati pari a zero.
@@ -385,7 +406,10 @@ FINE LIBRERIA
   
   L'ordine è: rimozione dei barrati, segni dei gruppi, semplificazione di una
   frazione, barratura di una coppia di opposti, un prodotto, chiusura di un
-  gruppo, somma di due termini.
+  gruppo, somma di due termini. La barratura e la rimozione degli opposti
+  restano due righe distinte; i prodotti sono già ridotti, mentre le somme
+  non ridotte vengono semplificate in un passaggio dedicato, senza righe
+  identiche.
   
   Parametri:
       v: list[dict] - Vettore corrente dell'espressione.
@@ -404,7 +428,9 @@ FINE LIBRERIA
   
   Le frazioni vengono semplificate tutte insieme, gli opposti vengono prima
   barrati tutti e poi rimossi nel passaggio successivo, i prodotti vengono
-  risolti tutti e solo alla fine si eseguono le somme.
+  risolti tutti (già ridotti) e solo alla fine si eseguono le somme. Le somme
+  restano non ridotte finché non arriva il passaggio di semplificazione,
+  quindi il risultato finale è un unico intero o una frazione ridotta.
   
   Parametri:
       v: list[dict] - Vettore corrente dell'espressione.

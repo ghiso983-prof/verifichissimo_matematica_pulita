@@ -23,13 +23,61 @@ from .visualizzazione import mn, mat, riga, mostra_espressione
 PRIMI_DENOMINATORI = (2, 3, 5, 7)
 
 
+def _denominatore_ridotto(valore: int | Fraction) -> int:
+    """Restituisce il denominatore ridotto di un intero o di una ``Fraction``."""
+    if isinstance(valore, Fraction):
+        return int(valore.denominator)
+    if isinstance(valore, bool) or not isinstance(valore, int):
+        raise TypeError("Il valore deve essere un intero o una Fraction.")
+    return 1
+
+
+def _denominatore_termine(elemento: dict) -> int:
+    """Denominatore ridotto di un nodo numerico, frazionario o prodotto.
+
+    Per una frazione non ridotta usa il rapporto ``d / gcd(n, d)``: è il
+    denominatore che comparirà dopo la semplificazione e quindi l'unico che
+    deve essere contabilizzato nell'MCM dell'espressione. Per un prodotto usa
+    il denominatore ridotto del valore esatto: la semplificazione incrociata
+    tra i fattori può abbassarlo e non deve essere ignorata.
+    """
+    tipo = elemento.get("tipo")
+    if tipo == "numero":
+        return _denominatore_ridotto(elemento.get("valore", 0))
+    if tipo == "frac":
+        numeratore = abs(int(elemento.get("n", 0)))
+        denominatore = int(elemento.get("d", 1))
+        if denominatore <= 1:
+            return 1
+        return denominatore // math.gcd(numeratore, denominatore)
+    if tipo == "prodotto":
+        valore = Fraction(1)
+        for fattore in elemento["fattori"]:
+            valore *= Fraction(valore_elemento(fattore))
+        return int(valore.denominator)
+    raise ValueError("Nodo non valido per il calcolo del denominatore ridotto.")
+
+
+def _mcm_reale(vec: list[dict], mcm_corrente: int = 1) -> int:
+    """Aggiorna ``mcm_corrente`` con i denominatori ridotti di una sequenza."""
+    risultato = int(mcm_corrente)
+    for elemento in vec:
+        if elemento.get("tipo") == "gruppo":
+            risultato = _mcm_reale(elemento["elementi"], risultato)
+        else:
+            risultato = math.lcm(risultato, _denominatore_termine(elemento))
+    return risultato
+
+
 def denominatori_ammessi(max_den: int = 60) -> list[int]:
     """Restituisce i denominatori generabili entro il limite indicato.
 
     I denominatori sono potenze di un primo oppure prodotti di due primi
     distinti, costruiti sui primi di base ``2, 3, 5, 7``. Il valore ``1`` non
     compare: le frazioni generate restano frazioni proprie o improprie, non
-    interi camuffati.
+    interi camuffati. Un denominatore composto è ammesso solo se il suo MCM con
+    l'altro fattore resta entro ``max_den``: il vincolo è quindi coerente con
+    quello applicato a ``genera_denominatore`` e con l'MCM dell'espressione.
 
     Parametri:
         max_den: int - Denominatore massimo consentito.
@@ -38,7 +86,7 @@ def denominatori_ammessi(max_den: int = 60) -> list[int]:
         list[int] - Denominatori ammessi, ordinati e senza duplicati.
 
     Esempio:
-        denominatori_ammessi(12) restituisce [2, 3, 4, 5, 6, 7, 8, 9, 10]
+        denominatori_ammessi(12) restituisce [2, 3, 4, 5, 6, 7, 8, 9, 10, 12]
     """
     if isinstance(max_den, bool) or not isinstance(max_den, int) or max_den <= 0:
         raise ValueError("max_den deve essere un intero positivo.")
@@ -50,9 +98,8 @@ def denominatori_ammessi(max_den: int = 60) -> list[int]:
             potenza *= primo
     for indice, primo in enumerate(PRIMI_DENOMINATORI):
         for secondo in PRIMI_DENOMINATORI[indice + 1:]:
-            prodotto_primi = primo * secondo
-            if prodotto_primi <= max_den:
-                candidati.add(prodotto_primi)
+            if math.lcm(primo, secondo) <= max_den:
+                candidati.add(primo * secondo)
     if not candidati:
         raise ValueError("max_den è troppo piccolo per generare un denominatore.")
     return sorted(candidati)
@@ -61,6 +108,11 @@ def denominatori_ammessi(max_den: int = 60) -> list[int]:
 def genera_denominatore(max_den: int = 60, mcm_corrente: int = 1,
                         includi_interi: bool = False) -> int:
     """Estrae un denominatore ammesso rispettando il minimo comune multiplo.
+
+    Il denominatore estratto è già il denominatore ridotto del termine. La
+    compatibilità usa ``math.lcm(mcm_corrente, denominatore)`` e non il
+    semplice prodotto dei fattori, così anche i denominatori composti restano
+    entro ``max_den`` e non producono espressioni fuori scala.
 
     Parametri:
         max_den: int - Denominatore massimo consentito.
@@ -113,6 +165,12 @@ def genera_frazione(max_den: int = 60, min_num: int = -9, max_num: int = 9,
     numeratore e denominatore originali, così la semplificazione può essere
     mostrata come passaggio separato.
 
+    Il vincolo di scala usa il denominatore ridotto ``d / gcd(n, d)``: è quello
+    che resterà dopo la semplificazione e che deve rispettare sia ``max_den``
+    sia ``math.lcm(mcm_corrente, denominatore)``. Il numeratore ridotto non può
+    superare il denominatore ridotto per ``max_den``, così anche con
+    ``max_den`` piccolo il risultato resta leggibile.
+
     Parametri:
         max_den: int - Denominatore massimo consentito.
         min_num: int - Numeratore minimo incluso.
@@ -142,6 +200,13 @@ def genera_frazione(max_den: int = 60, min_num: int = -9, max_num: int = 9,
             continue
         if numeratore % denominatore == 0:
             continue
+        ridotto = denominatore // math.gcd(abs(numeratore), denominatore)
+        if ridotto > max_den:
+            continue
+        if math.lcm(mcm_corrente, ridotto) > max_den:
+            continue
+        if abs(numeratore) // math.gcd(abs(numeratore), denominatore) > max_den:
+            continue
         return frazione_nodo(numeratore, denominatore)
     raise ValueError("Nessuna frazione compatibile con i limiti richiesti.")
 
@@ -158,6 +223,11 @@ def genera_prodotto_frazioni(max_den: int = 60, min_num: int = -9,
     risultato non deve diventare un intero, salvo richiesta esplicita. Se i
     limiti non consentono due fattori frazionari non interi, uno dei fattori
     può essere un intero, così il prodotto resta comunque rappresentabile.
+
+    Il controllo usa il denominatore ridotto del prodotto, non quelli grezzi
+    dei due fattori: una semplificazione incrociata non deve essere scartata e
+    l'MCM restituito al chiamante coincide sempre con quello che comparirà
+    nello svolgimento.
 
     Parametri:
         max_den: int - Limite per i denominatori dei fattori e del prodotto.
@@ -301,8 +371,9 @@ def _genera_coppia_opposti(nmin: int, nmax: int, tipo_numero: str,
     La coppia riusa la stessa rappresentazione del termine ``x`` e ne inverte
     soltanto il segno, così il valore esatto resta ``x + (-x) = 0`` sia per gli
     interi sia per le frazioni. La coppia non è mai nulla, quindi non può
-    produrre ``0`` e ``-0``. In modalità frazioni il denominatore di ``x``
-    viene scelto compatibilmente con ``max_den`` e con l'MCM corrente.
+    produrre ``0`` e ``-0``. In modalità frazioni il denominatore ridotto di
+    ``x`` viene scelto compatibilmente con ``max_den`` e con l'MCM corrente,
+    così la barratura resta possibile anche con limiti stretti.
 
     Parametri:
         nmin: int - Limite inferiore dei termini casuali.
@@ -363,8 +434,17 @@ def _genera_espressione_frazioni(nmin: int, nmax: int, numero_numeri: int,
     mancante e il risultato finale restano invariati, mentre l'MCM continua a
     rispettare ``max_den``.
 
+    Tutti i conteggi usano i denominatori ridotti: un termine non ridotto come
+    ``6/4`` vale già ``3/2`` per l'MCM e non deve allargare la scala. Il
+    numeratore del termine mancante viene ricavato con ``Fraction`` e accettato
+    solo se il suo numeratore ridotto rispetta sia l'intervallo dei numeratori
+    sia ``max_den``; il risultato finale viene ricontrollato con ``_mcm_reale``
+    prima della restituzione. I tentativi sono limitati, quindi con ``max_den``
+    molto piccolo si ottiene ``ValueError`` invece di un ciclo infinito.
+
     Parametri:
-        nmin: int - Limite inferiore dei numeratori.
+        nmin: int - Limite inferiore dei numeratori (limitato all'intervallo
+            didattico ``-9..9`` insieme a ``nmax``).
         nmax: int - Limite superiore dei numeratori.
         numero_numeri: int - Numero complessivo dei termini.
         numeri_moltiplicati: int - Numero dei prodotti nell'espressione.
@@ -462,6 +542,8 @@ def _genera_espressione_frazioni(nmin: int, nmax: int, numero_numeri: int,
                 continue
             if mancante.denominator > max_den:
                 continue
+            if abs(mancante.numerator) > max_den:
+                continue
             if math.lcm(mcm_corrente, mancante.denominator) > max_den:
                 continue
             if not (minimo <= mancante.numerator <= massimo):
@@ -480,6 +562,8 @@ def _genera_espressione_frazioni(nmin: int, nmax: int, numero_numeri: int,
             except ValueError:
                 continue
             termini.extend(coppia)
+        if _mcm_reale(termini) > max_den:
+            continue
         random.shuffle(termini)
         return termini
     raise ValueError("Nessuna espressione frazionaria valida per i limiti richiesti.")
@@ -614,7 +698,10 @@ def genera_annidata(escludi_zero: bool = True, tipo_numero: str = "interi",
     """Genera un'espressione con una parentesi interna valida.
 
     In modalità frazioni la parentesi contiene una nuova espressione
-    frazionaria casuale, sempre con denominatori entro ``max_den``.
+    frazionaria casuale, sempre con denominatori entro ``max_den``. Dopo
+    l'inserimento del gruppo vengono controllati sia il denominatore del
+    valore totale sia l'MCM ridotto dell'intera espressione: una parentesi
+    interna non può quindi alzare la scala oltre il limite.
 
     Parametri:
         escludi_zero: bool - Se vero, evita termini e risultati pari a zero.
@@ -662,6 +749,7 @@ def genera_annidata(escludi_zero: bool = True, tipo_numero: str = "interi",
                 valore_totale = Fraction(calcolo_totale(esterna))
                 if (
                     valore_totale.denominator <= max_den
+                    and _mcm_reale(esterna) <= max_den
                     and (not escludi_zero or valore_totale != 0)
                 ):
                     return esterna

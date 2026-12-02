@@ -4,16 +4,15 @@ La gerarchia delle operazioni è comune alle due modalità:
 
 1. semplificazione delle frazioni;
 2. cancellazione dei termini opposti, prima barrati e poi rimossi;
-3. prodotti;
-4. somme algebriche.
+3. prodotti (ridotti subito, per non superare ``max_den``);
+4. somme algebriche (mostrate non ridotte prima della semplificazione).
 
 La modalità ``passo`` esegue una sola operazione per volta, la modalità
 ``livelli`` esegue tutte le operazioni dello stesso tipo in un unico passaggio.
 
-Nota per le librerie VLB storiche: quando lo svolgimento arriva a un'unica
-frazione già ridotta, la converte in un nodo ``numero`` che conserva il valore
-esatto ``Fraction``. In questo modo anche i cicli che attendono un solo nodo
-``numero`` terminano, mentre il rendering resta una frazione ``mfrac``.
+Lo svolgimento termina sempre con un unico valore numerico: un intero o una
+frazione già ridotta. Le righe intermedie non si ripetono e i termini opposti
+sono barrati con ``menclose`` prima di essere tolti.
 """
 
 from __future__ import annotations
@@ -24,6 +23,7 @@ from fractions import Fraction
 from .calcoli import (
     _copia_elemento,
     _numero_esatto,
+    frazione_nodo,
     gruppo,
     numero,
     valore_elemento,
@@ -31,9 +31,68 @@ from .calcoli import (
 from .visualizzazione import mostra_espressione
 
 
+def _frazione_grezza(x: dict) -> tuple[int, int] | None:
+    """Restituisce ``(numeratore, denominatore)`` grezzi di una frazione.
+
+    Il segno viene incorporato nel numeratore. I fattori interi o frazionari
+    esatti di un prodotto restano compatibili; i nodi composti restituiscono
+    ``None``.
+    """
+    tipo = x.get("tipo")
+    if tipo == "numero":
+        valore = x.get("valore", 0)
+        if isinstance(valore, Fraction):
+            return int(valore.numerator), int(valore.denominator)
+        return int(valore), 1
+    if tipo == "frac":
+        numeratore = int(x.get("segno", 1)) * int(x.get("n", 0))
+        return numeratore, int(x.get("d", 1))
+    return None
+
+
 def _nodo_numerico(valore: int | Fraction) -> dict:
-    """Converte un valore esatto in un nodo numero o frazione."""
+    """Converte un valore esatto in un nodo numero o frazione ridotta.
+
+    ``numero`` riduce immediatamente la ``Fraction`` e restituisce un intero
+    quando il denominatore è uno: il denominatore resta così entro i limiti
+    dell'espressione. Le somme che devono mostrare la riduzione successiva
+    usano invece ``_nodo_somma_non_ridotta``.
+    """
     return numero(valore)
+
+
+def _nodo_somma_non_ridotta(termini: list[dict]) -> dict:
+    """Converte una somma numerica in una frazione non ridotta.
+
+    Usa numeratori e denominatori grezzi dei termini e il loro minimo comune
+    multiplo: ``1/4 + 3/6`` diventa ``18/24`` e la riduzione resta un passaggio
+    successivo e visibile. Se un termine non è numerico ricade sul valore
+    esatto ridotto; una somma nulla diventa subito ``0`` e una somma intera
+    diventa subito un nodo ``numero``, senza produrre un ``n/1`` duplicato.
+    """
+    grezzi: list[tuple[int, int]] = []
+    for termine in termini:
+        coppia = _frazione_grezza(termine)
+        if coppia is None:
+            totale = sum(
+                (Fraction(valore_elemento(x)) for x in termini),
+                Fraction(0),
+            )
+            return _nodo_numerico(totale)
+        grezzi.append(coppia)
+    if not grezzi:
+        return numero(0)
+    denominatore = 1
+    for _, d in grezzi:
+        denominatore = math.lcm(denominatore, d)
+    numeratore = 0
+    for n, d in grezzi:
+        numeratore += n * (denominatore // d)
+    if numeratore == 0:
+        return numero(0)
+    if denominatore == 1:
+        return numero(numeratore)
+    return frazione_nodo(numeratore, denominatore)
 
 
 def _nega_elemento(x: dict) -> dict:
@@ -138,7 +197,12 @@ def _distribuisci_negazioni_livello(v: list[dict],
 
 
 def _frazione_semplificabile(x: dict) -> bool:
-    """Vero se una frazione ha un fattore comune o un denominatore unitario."""
+    """Vero se una frazione ha un fattore comune o un denominatore unitario.
+
+    Una frazione già ridotta con denominatore maggiore di uno non deve
+    produrre un passaggio identico alla riga precedente, mentre ``n/1`` deve
+    potersi chiudere come intero. Il segno non entra nel controllo.
+    """
     if x.get("tipo") != "frac":
         return False
     numeratore = abs(int(x.get("n", 0)))
@@ -157,16 +221,30 @@ def _semplifica_frazione(x: dict) -> dict:
     return numero(valore)
 
 
+def _semplificazione_visibile(prima: dict, dopo: dict) -> bool:
+    """Evita una riduzione che non cambierebbe la rappresentazione MathML."""
+    return mostra_espressione([prima], contenitore=False) != mostra_espressione(
+        [dopo], contenitore=False
+    )
+
+
 def _semplifica_frazioni_livello(v: list[dict],
                                  tutte: bool) -> tuple[list[dict], bool]:
-    """Riduce le frazioni del livello, una sola oppure tutte."""
+    """Riduce le frazioni del livello, una sola oppure tutte.
+
+    La sostituzione viene applicata solo se il nodo ridotto cambia davvero
+    rappresentazione: così non nascono righe ripetute. Le frazioni non ridotte
+    presenti nell'espressione, comprese quelle dentro i prodotti, e le somme
+    non ridotte restano visibili prima del passaggio di semplificazione.
+    """
     nuovo: list[dict] = []
     cambiato = False
     indice = 0
     while indice < len(v):
         x = v[indice]
         if x.get("tipo") == "frac" and _frazione_semplificabile(x):
-            nuovo.append(_semplifica_frazione(x))
+            ridotta = _semplifica_frazione(x)
+            nuovo.append(ridotta)
             cambiato = True
             indice += 1
             if not tutte:
@@ -183,7 +261,12 @@ def _semplifica_frazioni_livello(v: list[dict],
                     fattore.get("tipo") == "frac"
                     and _frazione_semplificabile(fattore)
                 ):
-                    fattori.append(_semplifica_frazione(fattore))
+                    ridotta = _semplifica_frazione(fattore)
+                    if not _semplificazione_visibile(fattore, ridotta):
+                        fattori.append(_copia_elemento(fattore))
+                        j += 1
+                        continue
+                    fattori.append(ridotta)
                     modificato = True
                     j += 1
                     if not tutte:
@@ -318,7 +401,12 @@ def _marca_opposti_livello(v: list[dict],
 
 def _risolvi_prodotti_livello(v: list[dict],
                               tutte: bool) -> tuple[list[dict], bool]:
-    """Risolve un prodotto oppure tutti i prodotti del livello."""
+    """Risolve un prodotto oppure tutti i prodotti del livello.
+
+    Il risultato viene ridotto subito: il denominatore del prodotto resta
+    entro ``max_den`` e non introduce valori fuori scala. Le frazioni dei
+    fattori sono già state semplificate dai passaggi precedenti.
+    """
     nuovo: list[dict] = []
     cambiato = False
     indice = 0
@@ -399,7 +487,13 @@ def _collassa_gruppi_livello(v: list[dict],
 
 
 def _somma_livello(v: list[dict], tutte: bool) -> tuple[list[dict], bool]:
-    """Somma i termini numerici di un livello, dopo le operazioni prioritarie."""
+    """Somma i termini numerici di un livello, dopo le operazioni prioritarie.
+
+    Il risultato viene costruito con il minimo comune multiplo dei denominatori
+    grezzi e resta non ridotto: la semplificazione successiva è quindi un
+    passaggio visibile e non una riga identica alla somma. Una somma nulla
+    diventa subito ``0``.
+    """
     v = [_copia_elemento(x) for x in v]
     cambiato = False
     for indice, x in enumerate(v):
@@ -417,21 +511,14 @@ def _somma_livello(v: list[dict], tutte: bool) -> tuple[list[dict], bool]:
     if tutte:
         if len(indici) < 2:
             return (v if cambiato else v), cambiato
-        totale = Fraction(0)
-        for indice in indici:
-            totale += Fraction(valore_elemento(v[indice]))
         primo = indici[0]
-        v[primo] = _nodo_numerico(totale)
+        v[primo] = _nodo_somma_non_ridotta([v[indice] for indice in indici])
         for indice in reversed(indici[1:]):
             del v[indice]
         return _normalizza_vuoti(v), True
     if len(indici) >= 2:
         primo, secondo = indici[0], indici[1]
-        totale = (
-            Fraction(valore_elemento(v[primo]))
-            + Fraction(valore_elemento(v[secondo]))
-        )
-        v[primo] = _nodo_numerico(totale)
+        v[primo] = _nodo_somma_non_ridotta([v[primo], v[secondo]])
         del v[secondo]
         return _normalizza_vuoti(v), True
     return (v if cambiato else v), cambiato
@@ -443,7 +530,15 @@ def _somma_livello(v: list[dict], tutte: bool) -> tuple[list[dict], bool]:
 
 
 def _passo(v: list[dict], tutte: bool) -> list[dict]:
-    """Applica la prima trasformazione prioritaria disponibile."""
+    """Applica la prima trasformazione prioritaria disponibile.
+
+    La priorità è fissa: rimozione dei barrati, distribuzione dei segni dei
+    gruppi, semplificazione delle frazioni, barratura degli opposti, prodotti,
+    chiusura dei gruppi, somme. I prodotti vengono ridotti subito per non
+    superare ``max_den``; le somme restano non ridotte per mostrare la
+    semplificazione successiva. Quando resta un solo valore, ``_completo`` lo
+    chiude come intero o frazione già ridotta.
+    """
     if _completo(v) and v[0].get("tipo") == "frac":
         # Compatibilità con le VLB storiche che attendono un nodo ``numero``:
         # la frazione resta esatta e viene resa ancora come ``mfrac``.
@@ -478,7 +573,10 @@ def svolgimento_passo_passo(v: list[dict]) -> list[dict]:
 
     L'ordine è: rimozione dei barrati, segni dei gruppi, semplificazione di una
     frazione, barratura di una coppia di opposti, un prodotto, chiusura di un
-    gruppo, somma di due termini.
+    gruppo, somma di due termini. La barratura e la rimozione degli opposti
+    restano due righe distinte; i prodotti sono già ridotti, mentre le somme
+    non ridotte vengono semplificate in un passaggio dedicato, senza righe
+    identiche.
 
     Parametri:
         v: list[dict] - Vettore corrente dell'espressione.
@@ -497,7 +595,9 @@ def svolgimento_stesso_livello(v: list[dict]) -> list[dict]:
 
     Le frazioni vengono semplificate tutte insieme, gli opposti vengono prima
     barrati tutti e poi rimossi nel passaggio successivo, i prodotti vengono
-    risolti tutti e solo alla fine si eseguono le somme.
+    risolti tutti (già ridotti) e solo alla fine si eseguono le somme. Le somme
+    restano non ridotte finché non arriva il passaggio di semplificazione,
+    quindi il risultato finale è un unico intero o una frazione ridotta.
 
     Parametri:
         v: list[dict] - Vettore corrente dell'espressione.
