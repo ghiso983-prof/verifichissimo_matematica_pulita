@@ -1,6 +1,6 @@
 LIBRERIA somme_prodotti_frazioni_shuffle
   NOME "Somme e prodotti di frazioni (mescolati)"
-  DESCRIZIONE "Espressioni numeriche con somme di frazioni, prodotti e parentesi con ordine casuale degli addendi e dei fattori."
+  DESCRIZIONE "Espressioni numeriche con somme di frazioni, prodotti e parentesi con ordine casuale degli addendi e dei fattori, denominatori controllati da max_den."
   VERSIONE 1
 
   METODI ESTERNI
@@ -22,11 +22,15 @@ LIBRERIA somme_prodotti_frazioni_shuffle
     DATI
       annidata = false
       modalita = "totale"
+      tipo_numero = "frazioni"
+      mescola = true
+      max_den = 60
     FINE DATI
     CODICE
 def genera(dati):
-    vettore = genera_annidata(tipo_numero="frazioni") if dati["annidata"] else genera_espressione(tipo_numero="frazioni")
-    vettore = shuffle_espressione(vettore)
+    vettore = genera_annidata(tipo_numero=dati["tipo_numero"], max_den=dati["max_den"]) if dati["annidata"] else genera_espressione(tipo_numero=dati["tipo_numero"], max_den=dati["max_den"])
+    if dati["mescola"]:
+        vettore = shuffle_espressione(vettore)
     risultato = calcolo_totale(vettore)
     testo = "<p>Calcola: " + mostra_espressione(vettore) + "</p>"
     soluzione = "<p>Risultato: " + mat(riga(mn(risultato))) + "</p>"
@@ -40,16 +44,32 @@ FINE CODICE
     DATI
       annidata = false
       modalita = "livelli"
+      tipo_numero = "frazioni"
+      mescola = true
+      max_den = 60
     FINE DATI
     CODICE
 def genera(dati):
-    vettore = genera_annidata(tipo_numero="frazioni") if dati["annidata"] else genera_espressione(tipo_numero="frazioni")
-    vettore = shuffle_espressione(vettore)
+    import math
+    vettore = genera_annidata(tipo_numero=dati["tipo_numero"], max_den=dati["max_den"]) if dati["annidata"] else genera_espressione(tipo_numero=dati["tipo_numero"], max_den=dati["max_den"])
+    if dati["mescola"]:
+        vettore = shuffle_espressione(vettore)
     risultato = calcolo_totale(vettore)
     testo = "<p>Calcola: " + mostra_espressione(vettore) + "</p>"
     corrente = vettore
     passaggi = ["<p>" + mostra_espressione(corrente) + "</p>"]
-    while not (len(corrente) == 1 and corrente[0]["tipo"] == "numero"):
+    while not (
+        len(corrente) == 1
+        and not corrente[0].get("barrato")
+        and (
+            corrente[0]["tipo"] == "numero"
+            or (
+                corrente[0]["tipo"] == "frac"
+                and corrente[0]["d"] > 1
+                and math.gcd(abs(corrente[0]["n"]), corrente[0]["d"]) == 1
+            )
+        )
+    ):
         corrente = svolgimento_stesso_livello(corrente)
         passaggi.append("<p>" + mostra_espressione(corrente) + "</p>")
     soluzione = "".join(passaggi) + "<p>Risultato: " + mat(riga(mn(risultato))) + "</p>"
@@ -63,16 +83,32 @@ FINE CODICE
     DATI
       annidata = false
       modalita = "passo"
+      tipo_numero = "frazioni"
+      mescola = true
+      max_den = 60
     FINE DATI
     CODICE
 def genera(dati):
-    vettore = genera_annidata(tipo_numero="frazioni") if dati["annidata"] else genera_espressione(tipo_numero="frazioni")
-    vettore = shuffle_espressione(vettore)
+    import math
+    vettore = genera_annidata(tipo_numero=dati["tipo_numero"], max_den=dati["max_den"]) if dati["annidata"] else genera_espressione(tipo_numero=dati["tipo_numero"], max_den=dati["max_den"])
+    if dati["mescola"]:
+        vettore = shuffle_espressione(vettore)
     risultato = calcolo_totale(vettore)
     testo = "<p>Calcola: " + mostra_espressione(vettore) + "</p>"
     corrente = vettore
     passaggi = ["<p>" + mostra_espressione(corrente) + "</p>"]
-    while not (len(corrente) == 1 and corrente[0]["tipo"] == "numero"):
+    while not (
+        len(corrente) == 1
+        and not corrente[0].get("barrato")
+        and (
+            corrente[0]["tipo"] == "numero"
+            or (
+                corrente[0]["tipo"] == "frac"
+                and corrente[0]["d"] > 1
+                and math.gcd(abs(corrente[0]["n"]), corrente[0]["d"]) == 1
+            )
+        )
+    ):
         corrente = svolgimento_passo_passo(corrente)
         passaggi.append("<p>" + mostra_espressione(corrente) + "</p>")
     soluzione = "".join(passaggi) + "<p>Risultato: " + mat(riga(mn(risultato))) + "</p>"
@@ -86,11 +122,15 @@ FINE CODICE
     DATI
       annidata = true
       modalita = "totale"
+      tipo_numero = "frazioni"
+      mescola = true
+      max_den = 60
     FINE DATI
     CODICE
 def genera(dati):
-    vettore = genera_annidata(tipo_numero="frazioni") if dati["annidata"] else genera_espressione(tipo_numero="frazioni")
-    vettore = shuffle_espressione(vettore)
+    vettore = genera_annidata(tipo_numero=dati["tipo_numero"], max_den=dati["max_den"]) if dati["annidata"] else genera_espressione(tipo_numero=dati["tipo_numero"], max_den=dati["max_den"])
+    if dati["mescola"]:
+        vettore = shuffle_espressione(vettore)
     risultato = calcolo_totale(vettore)
     testo = "<p>Calcola: " + mostra_espressione(vettore) + "</p>"
     soluzione = "<p>Risultato: " + mat(riga(mn(risultato))) + "</p>"
@@ -104,16 +144,32 @@ FINE CODICE
     DATI
       annidata = true
       modalita = "livelli"
+      tipo_numero = "frazioni"
+      mescola = true
+      max_den = 60
     FINE DATI
     CODICE
 def genera(dati):
-    vettore = genera_annidata(tipo_numero="frazioni") if dati["annidata"] else genera_espressione(tipo_numero="frazioni")
-    vettore = shuffle_espressione(vettore)
+    import math
+    vettore = genera_annidata(tipo_numero=dati["tipo_numero"], max_den=dati["max_den"]) if dati["annidata"] else genera_espressione(tipo_numero=dati["tipo_numero"], max_den=dati["max_den"])
+    if dati["mescola"]:
+        vettore = shuffle_espressione(vettore)
     risultato = calcolo_totale(vettore)
     testo = "<p>Calcola: " + mostra_espressione(vettore) + "</p>"
     corrente = vettore
     passaggi = ["<p>" + mostra_espressione(corrente) + "</p>"]
-    while not (len(corrente) == 1 and corrente[0]["tipo"] == "numero"):
+    while not (
+        len(corrente) == 1
+        and not corrente[0].get("barrato")
+        and (
+            corrente[0]["tipo"] == "numero"
+            or (
+                corrente[0]["tipo"] == "frac"
+                and corrente[0]["d"] > 1
+                and math.gcd(abs(corrente[0]["n"]), corrente[0]["d"]) == 1
+            )
+        )
+    ):
         corrente = svolgimento_stesso_livello(corrente)
         passaggi.append("<p>" + mostra_espressione(corrente) + "</p>")
     soluzione = "".join(passaggi) + "<p>Risultato: " + mat(riga(mn(risultato))) + "</p>"
@@ -127,16 +183,32 @@ FINE CODICE
     DATI
       annidata = true
       modalita = "passo"
+      tipo_numero = "frazioni"
+      mescola = true
+      max_den = 60
     FINE DATI
     CODICE
 def genera(dati):
-    vettore = genera_annidata(tipo_numero="frazioni") if dati["annidata"] else genera_espressione(tipo_numero="frazioni")
-    vettore = shuffle_espressione(vettore)
+    import math
+    vettore = genera_annidata(tipo_numero=dati["tipo_numero"], max_den=dati["max_den"]) if dati["annidata"] else genera_espressione(tipo_numero=dati["tipo_numero"], max_den=dati["max_den"])
+    if dati["mescola"]:
+        vettore = shuffle_espressione(vettore)
     risultato = calcolo_totale(vettore)
     testo = "<p>Calcola: " + mostra_espressione(vettore) + "</p>"
     corrente = vettore
     passaggi = ["<p>" + mostra_espressione(corrente) + "</p>"]
-    while not (len(corrente) == 1 and corrente[0]["tipo"] == "numero"):
+    while not (
+        len(corrente) == 1
+        and not corrente[0].get("barrato")
+        and (
+            corrente[0]["tipo"] == "numero"
+            or (
+                corrente[0]["tipo"] == "frac"
+                and corrente[0]["d"] > 1
+                and math.gcd(abs(corrente[0]["n"]), corrente[0]["d"]) == 1
+            )
+        )
+    ):
         corrente = svolgimento_passo_passo(corrente)
         passaggi.append("<p>" + mostra_espressione(corrente) + "</p>")
     soluzione = "".join(passaggi) + "<p>Risultato: " + mat(riga(mn(risultato))) + "</p>"

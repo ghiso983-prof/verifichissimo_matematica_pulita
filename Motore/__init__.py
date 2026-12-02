@@ -20,7 +20,7 @@ from .trasformazioni import CATEGORIE, Granularita, Passaggio, trova_semplificaz
 from .nodi import (
     DefinizioneFunzione, Funzione, Gruppo, Numero, Operazione, Radice, Variabile,
 )
-from .compatibilita import da_frac, a_frac, semplifica_frac, verifica_base
+from .compatibilita import da_frac
 from .parser import parse, ErroreParsing
 from .mathml import sistema, mathml_equazione
 
@@ -28,6 +28,6 @@ __all__ = [
     "espressioni", "equazioni", "PassaggioEquazione", "Granularita", "Passaggio",
     "CATEGORIE", "trova_semplificazioni", "Numero", "Variabile", "Funzione",
     "Radice", "Operazione", "Gruppo", "DefinizioneFunzione", "FormaNormale", "parse",
-    "ErroreParsing", "da_frac", "a_frac", "semplifica_frac", "verifica_base",
+    "ErroreParsing", "da_frac",
     "sistema", "mathml_equazione",
 ]

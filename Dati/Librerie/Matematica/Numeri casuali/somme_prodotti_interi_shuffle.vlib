@@ -7,7 +7,6 @@ LIBRERIA somme_prodotti_interi_shuffle
     METODO calcolo_totale DA metodi.calcoli
     METODO genera_espressione DA metodi.generazione
     METODO genera_annidata DA metodi.generazione
-    METODO shuffle_espressione DA metodi.generazione
     METODO svolgimento_passo_passo DA metodi.svolgimento
     METODO svolgimento_stesso_livello DA metodi.svolgimento
     METODO mostra_espressione DA metodi.visualizzazione
@@ -25,8 +24,9 @@ LIBRERIA somme_prodotti_interi_shuffle
     FINE DATI
     CODICE
 def genera(dati):
+    import random
     vettore = genera_annidata() if dati["annidata"] else genera_espressione()
-    vettore = shuffle_espressione(vettore)
+    random.shuffle(vettore)
     risultato = calcolo_totale(vettore)
     testo = "<p>Calcola: " + mostra_espressione(vettore) + "</p>"
     soluzione = "<p>Risultato: " + mat(riga(mn(risultato))) + "</p>"
@@ -43,8 +43,9 @@ FINE CODICE
     FINE DATI
     CODICE
 def genera(dati):
+    import random
     vettore = genera_annidata() if dati["annidata"] else genera_espressione()
-    vettore = shuffle_espressione(vettore)
+    random.shuffle(vettore)
     risultato = calcolo_totale(vettore)
     testo = "<p>Calcola: " + mostra_espressione(vettore) + "</p>"
     corrente = vettore
@@ -66,8 +67,9 @@ FINE CODICE
     FINE DATI
     CODICE
 def genera(dati):
+    import random
     vettore = genera_annidata() if dati["annidata"] else genera_espressione()
-    vettore = shuffle_espressione(vettore)
+    random.shuffle(vettore)
     risultato = calcolo_totale(vettore)
     testo = "<p>Calcola: " + mostra_espressione(vettore) + "</p>"
     corrente = vettore
@@ -89,8 +91,9 @@ FINE CODICE
     FINE DATI
     CODICE
 def genera(dati):
+    import random
     vettore = genera_annidata() if dati["annidata"] else genera_espressione()
-    vettore = shuffle_espressione(vettore)
+    random.shuffle(vettore)
     risultato = calcolo_totale(vettore)
     testo = "<p>Calcola: " + mostra_espressione(vettore) + "</p>"
     soluzione = "<p>Risultato: " + mat(riga(mn(risultato))) + "</p>"
@@ -107,8 +110,9 @@ FINE CODICE
     FINE DATI
     CODICE
 def genera(dati):
+    import random
     vettore = genera_annidata() if dati["annidata"] else genera_espressione()
-    vettore = shuffle_espressione(vettore)
+    random.shuffle(vettore)
     risultato = calcolo_totale(vettore)
     testo = "<p>Calcola: " + mostra_espressione(vettore) + "</p>"
     corrente = vettore
@@ -130,8 +134,9 @@ FINE CODICE
     FINE DATI
     CODICE
 def genera(dati):
+    import random
     vettore = genera_annidata() if dati["annidata"] else genera_espressione()
-    vettore = shuffle_espressione(vettore)
+    random.shuffle(vettore)
     risultato = calcolo_totale(vettore)
     testo = "<p>Calcola: " + mostra_espressione(vettore) + "</p>"
     corrente = vettore

@@ -1,15 +1,30 @@
-"""Primitive MathML e rendering delle espressioni intere."""
+"""Primitive MathML e rendering delle espressioni intere e frazionarie."""
 
 from __future__ import annotations
 
 import re
+from fractions import Fraction
 from typing import Any
-
-from .calcoli import frac
 
 
 def mn(valore: Any) -> str:
-    """Restituisce un numero MathML."""
+    """Restituisce un numero MathML, incluse le frazioni esatte.
+
+    Parametri:
+        valore: Any - Intero, ``Fraction`` o valore convertibile in testo.
+
+    Restituisce:
+        str - Elemento ``mn`` oppure ``mfrac`` per le frazioni.
+
+    Esempio:
+        mn(Fraction(3, 4)) restituisce "<mfrac><mn>3</mn><mn>4</mn></mfrac>"
+    """
+    if isinstance(valore, Fraction):
+        segno = mo("−") if valore < 0 else ""
+        numeratore = abs(int(valore.numerator))
+        if valore.denominator == 1:
+            return segno + "<mn>" + str(numeratore) + "</mn>"
+        return segno + frazione(mn(numeratore), mn(valore.denominator))
     return "<mn>" + str(valore) + "</mn>"
 
 
@@ -33,229 +48,143 @@ def parentesi(contenuto: Any) -> str:
     return mo("(") + str(contenuto) + mo(")")
 
 
+def frazione(numeratore: Any, denominatore: Any) -> str:
+    """Costruisce una frazione MathML con ``mfrac``.
+
+    Parametri:
+        numeratore: Any - Frammento MathML del numeratore.
+        denominatore: Any - Frammento MathML del denominatore.
+
+    Restituisce:
+        str - Elemento ``mfrac`` completo.
+
+    Esempio:
+        frazione(mn(3), mn(4)) restituisce "<mfrac><mn>3</mn><mn>4</mn></mfrac>"
+    """
+    return "<mfrac>" + str(numeratore) + str(denominatore) + "</mfrac>"
+
+
+def barrato(contenuto: Any) -> str:
+    """Barra un intero frammento MathML con uno stile compatibile con Qt.
+
+    La barra usa ``menclose`` con ``updiagonalstrike`` e uno sfondo CSS inline:
+    Qt WebEngine riconosce l'elemento ma non sempre ne disegna la diagonale, così
+    il gradiente di sfondo garantisce la cancellazione visiva senza inserire
+    elementi HTML dentro ``math``.
+
+    Parametri:
+        contenuto: Any - Frammento MathML da barrare.
+
+    Restituisce:
+        str - Frammento racchiuso in ``menclose``.
+
+    Esempio:
+        barrato(frazione(mn(1), mn(2)))
+    """
+    return (
+        "<menclose class='barra-semplificazione' notation='updiagonalstrike' "
+        "style='background:linear-gradient(160deg,transparent 48%,currentColor 49%,"
+        "currentColor 51%,transparent 52%)'>"
+        + str(contenuto)
+        + "</menclose>"
+    )
+
+
 def normalizza_matematica_html(contenuto: Any) -> str:
     """Normalizza simboli MathML quando il contenuto entra nell'HTML."""
     testo = "" if contenuto is None else str(contenuto)
     testo = testo.replace("−", "&minus;")
     testo = testo.replace("·", "&middot;")
-    testo = re.sub(r"\s+", " ", testo)
-    return testo
+    testo = testo.replace("⋅", "&middot;")
+    return re.sub(r"\s+", " ", testo)
 
 
-# ---------------------------------------------------------------------------
-# Frazioni
-# ---------------------------------------------------------------------------
+def _corpo_frazione(x: dict) -> str:
+    """Restituisce il solo corpo ``mfrac`` di un nodo frazione."""
+    numeratore = abs(int(x.get("n", 0)))
+    denominatore = abs(int(x.get("d", 1)))
+    if denominatore == 0:
+        raise ZeroDivisionError("Il denominatore di una frazione non può essere zero.")
+    if denominatore == 1:
+        return mn(numeratore)
+    return frazione(mn(numeratore), mn(denominatore))
 
 
-def frazione(numeratore: Any, denominatore: Any) -> str:
-    """Racchiude numeratore e denominatore in un elemento ``mfrac``.
-
-    Parametri:
-        numeratore: Any - Valore del numeratore.
-        denominatore: Any - Valore del denominatore.
-
-    Restituisce:
-        str - Frammento ``<mfrac>`` con numeratore e denominatore.
-
-    Esempio:
-        frazione("<mn>3</mn>", "<mn>4</mn>") restituisce "<mfrac><mn>3</mn><mn>4</mn></mfrac>"
-    """
-    return "<mfrac>" + str(numeratore) + str(denominatore) + "</mfrac>"
-
-
-def numero_semplificato(valore: Any, risultato: Any, tipo: str = "apice",
-                        lato: str = "destra") -> str:
-    """Numero barrato con il valore risultante collocato in apice o pedice.
-
-    Parametri:
-        valore: Any - Valore originale barrato.
-        risultato: Any - Valore risultante della semplificazione.
-        tipo: str - Lato della semplificazione: ``apice`` oppure ``pedice``.
-        lato: str - Lato di collocazione del risultato: ``destra`` oppure ``sinistra``.
-
-    Restituisce:
-        str - Numero barrato in MathML.
-
-    Esempio:
-        numero_semplificato(2, 1, "apice", "destra")
-    """
-    tipo = str(tipo).casefold()
-    if tipo not in ("apice", "pedice"):
-        raise ValueError("Il tipo deve essere 'apice' oppure 'pedice'.")
-    lato = str(lato).casefold()
-    if lato not in ("destra", "sinistra"):
-        raise ValueError("Il lato deve essere 'destra' oppure 'sinistra'.")
-    base = (
-        "<mtext><span style='display:inline-block;position:relative;"
-        "padding:0 2px;'>"
-        f"{valore}"
-        "<span class='barra-semplificazione' style='position:absolute;"
-        "left:-1px;right:-1px;top:52%;height:2px;background:black;"
-        "transform:rotate(-24deg);transform-origin:center;"
-        "pointer-events:none;'></span></span></mtext>"
-    )
-    esito = mn(risultato)
-    if lato == "destra":
-        return f"<msup>{base}{esito}</msup>" if tipo == "apice" else f"<msub>{base}{esito}</msub>"
-    if tipo == "apice":
-        return f"<mmultiscripts>{base}<none/><none/><mprescripts/><none/>{esito}</mmultiscripts>"
-    return f"<mmultiscripts>{base}<none/><none/><mprescripts/>{esito}<none/></mmultiscripts>"
-
-
-def frazione_annotata(n: Any, d: Any, n_risultato: Any = None,
-                     d_risultato: Any = None, lato_n: str = "destra",
-                     lato_d: str = "destra") -> str:
-    """Frazione con i termini originari barrati per le semplificazioni.
-
-    Parametri:
-        n: Any - Numeratore originale della frazione.
-        d: Any - Denominatore originale della frazione.
-        n_risultato: Any - Valore del numeratore ridotto; se ``None`` non si annota.
-        d_risultato: Any - Valore del denominatore ridotto; se ``None`` non si annota.
-        lato_n: str - Lato del numeratore: ``destra`` oppure ``sinistra``.
-        lato_d: str - Lato del denominatore: ``destra`` oppure ``sinistra``.
-
-    Restituisce:
-        str - Frammento ``<mfrac>`` con eventuali termini barrati.
-
-    Esempio:
-        frazione_annotata(2, 4, 1, 2) restituisce la frazione ``2/4`` con ``1/2`` barrato.
-    """
-    numeratore = mn(n) if n_risultato is None else numero_semplificato(n, n_risultato, "apice", lato_n)
-    denominatore = mn(d) if d_risultato is None else numero_semplificato(d, d_risultato, "pedice", lato_d)
-    return frazione(numeratore, denominatore)
-
-
-def frac_mathml(valore: frac) -> str:
-    """Restituisce il frammento MathML di una frazione.
-
-    Parametri:
-        valore: frac - Frazione da rappresentare.
-
-    Restituisce:
-        str - Frammento ``<mfrac>``; un numero intero se il denominatore e' uno.
-
-    Esempio:
-        frac_mathml(frac(3, 4)) restituisce "<mfrac><mn>3</mn><mn>4</mn></mfrac>"
-    """
-    if valore.d == 1:
-        return mn(valore.n)
-    return frazione(mn(valore.n), mn(valore.d))
-
-
-def frac_testo(valore: frac, con_segno: bool = False, html: bool = False) -> str:
-    """Restituisce la rappresentazione testuale di una frazione.
-
-    Parametri:
-        valore: frac - Frazione da scrivere.
-        con_segno: bool - Se vero aggiunge il segno davanti alla frazione.
-        html: bool - Se vero usa la notazione HTML con stili della frazione.
-
-    Restituisce:
-        str - Testo della frazione, eventualmente con segno.
-
-    Esempio:
-        frac_testo(frac(3, 4)) restituisce "3/4"
-    """
-    if valore.d == 1:
-        nome = str(valore.n)
-    elif html:
-        nome = (
-            "<span class='fr'><span>" + str(valore.n)
-            + "</span><span class='fd'>" + str(valore.d)
-            + "</span></span>"
-        )
-    else:
-        nome = f"{valore.n}/{valore.d}"
-    if con_segno:
-        return ("&minus;" if valore.segno < 0 else "+") + nome
-    return ("&minus;" if valore.segno < 0 else "") + nome
-
-
-def frac_con_segno_mathml(valore: frac, esplicito: bool = False) -> str:
-    """Restituisce il MathML di una frazione con l'eventuale segno.
-
-    Parametri:
-        valore: frac - Frazione da rappresentare.
-        esplicito: bool - Se vero aggiunge il segno positivo.
-
-    Restituisce:
-        str - Frammento MathML della frazione con segno.
-
-    Esempio:
-        frac_con_segno_mathml(frac(-1, 2)) restituisce il frammento con il segno meno.
-    """
-    corpo = frac_mathml(valore)
-    if valore.segno < 0:
-        return mo("&minus;") + corpo
-    if esplicito:
-        return mo("+") + corpo
-    return corpo
-
-
-# ---------------------------------------------------------------------------
-# Rendering delle frazioni nelle espressioni
-# ---------------------------------------------------------------------------
+def _segno_valore(x: Any) -> int:
+    """Determina il segno di un intero, di una ``Fraction`` o di un nodo."""
+    if isinstance(x, Fraction):
+        return -1 if x < 0 else 1
+    if isinstance(x, dict):
+        tipo = x.get("tipo")
+        if tipo == "numero":
+            return -1 if x.get("valore", 0) < 0 else 1
+        if tipo == "frac":
+            segno = int(x.get("segno", 1))
+            if int(x.get("n", 0)) < 0:
+                segno = -segno
+            return -1 if segno < 0 else 1
+        if tipo == "gruppo":
+            return -1 if int(x.get("segno", 1)) < 0 else 1
+    if isinstance(x, int) and not isinstance(x, bool):
+        return -1 if x < 0 else 1
+    return 1
 
 
 def _mostra_numero(x: Any) -> str:
-    """Rende in MathML un numero intero o una frazione esatta.
-
-    Parametri:
-        x: Any - Intero, istanza ``frac`` o nodo da rappresentare.
-
-    Restituisce:
-        str - Frammento MathML della rappresentazione.
-
-    Esempio:
-        _mostra_numero(3) restituisce "<mn>3</mn>"
-    """
-    if isinstance(x, frac):
-        return frac_con_segno_mathml(x, esplicito=False)
+    """Rende in MathML un numero intero, una ``Fraction`` o un nodo numerico."""
+    if isinstance(x, Fraction):
+        segno = mo("−") if x < 0 else ""
+        if x.denominator == 1:
+            return segno + mn(abs(int(x.numerator)))
+        return segno + frazione(mn(abs(int(x.numerator))), mn(x.denominator))
     if isinstance(x, dict) and x.get("tipo") == "frac":
-        frazione_nodo = frac(int(x.get("n") or 0), int(x.get("d") or 1))
-        if int(x.get("segno", 1)) < 0:
-            frazione_nodo = -frazione_nodo
-        return frac_con_segno_mathml(frazione_nodo, esplicito=False)
-    numero_valore = int(x["valore"]) if isinstance(x, dict) else int(x)
-    return (mo("−") if numero_valore < 0 else "") + mn(abs(numero_valore))
+        segno = mo("−") if _segno_valore(x) < 0 else ""
+        corpo = segno + _corpo_frazione(x)
+        return barrato(corpo) if x.get("barrato") else corpo
+    if isinstance(x, dict) and isinstance(x.get("valore"), Fraction):
+        resa = _mostra_numero(x["valore"])
+        return barrato(resa) if x.get("barrato") else resa
+    valore = x["valore"] if isinstance(x, dict) else x
+    if isinstance(valore, Fraction):
+        resa = _mostra_numero(valore)
+        return barrato(resa) if isinstance(x, dict) and x.get("barrato") else resa
+    valore = int(valore)
+    corpo = (mo("−") if valore < 0 else "") + mn(abs(valore))
+    if isinstance(x, dict) and x.get("barrato"):
+        corpo = barrato(corpo)
+    return corpo
 
 
 def _mostra_prodotto(x: dict) -> str:
+    """Rende in MathML un nodo prodotto con fattori interi o frazionari."""
     parti = []
     for indice, fattore in enumerate(x["fattori"]):
-        if isinstance(fattore, dict) and fattore.get("tipo") == "gruppo":
+        tipo = fattore.get("tipo")
+        if tipo == "gruppo":
             parti.append(_mostra_gruppo(fattore))
-        elif isinstance(fattore, dict) and fattore.get("tipo") == "prodotto":
-            parti.append(_mostra_prodotto(fattore))
-        elif isinstance(fattore, frac):
-            resa = frac_con_segno_mathml(fattore, esplicito=False)
-            if indice > 0 and fattore.segno < 0:
-                resa = parentesi(resa)
-            parti.append(resa)
-        elif isinstance(fattore, dict) and fattore.get("tipo") == "frac":
-            resa = _mostra_numero(fattore)
-            if indice > 0 and int(fattore.get("segno", 1)) < 0:
-                resa = parentesi(resa)
-            parti.append(resa)
+        elif tipo == "prodotto":
+            resa = _mostra_prodotto(fattore)
+            parti.append(barrato(resa) if fattore.get("barrato") else resa)
         else:
             resa = _mostra_numero(fattore)
-            if indice > 0 and int(fattore["valore"]) < 0:
+            if indice > 0 and _segno_valore(fattore) < 0:
                 resa = parentesi(resa)
             parti.append(resa)
     return mo("⋅").join(parti)
 
 
 def _mostra_gruppo(x: dict) -> str:
+    """Rende in MathML un gruppo tra parentesi, con eventuale segno esterno."""
     corpo = mostra_espressione(x["elementi"], contenitore=False)
-    return (mo("−") if x.get("segno", 1) < 0 else "") + parentesi(corpo)
+    corpo = (mo("−") if x.get("segno", 1) < 0 else "") + parentesi(corpo)
+    return barrato(corpo) if x.get("barrato") else corpo
 
 
-def mostra_espressione(vettore: list, contenitore: bool = True) -> str:
-    """Rappresenta una sequenza di nodi in MathML.
+def mostra_espressione(vettore: list[dict], contenitore: bool = True) -> str:
+    """Rappresenta una sequenza di nodi interi e frazionari in MathML.
 
     Parametri:
-        vettore: list - Nodi da rappresentare.
+        vettore: list[dict] - Nodi da rappresentare.
         contenitore: bool - Se vero aggiunge il tag ``math`` esterno.
 
     Restituisce:
@@ -266,34 +195,25 @@ def mostra_espressione(vettore: list, contenitore: bool = True) -> str:
     """
     parti = []
     for i, x in enumerate(vettore):
-        segno = 1
-        if isinstance(x, frac):
-            segno = -1 if x.segno < 0 else 1
-            corpo = frac_mathml(x)
-        elif isinstance(x, dict):
-            tipo = x.get("tipo")
-            if tipo == "numero":
-                n = int(x["valore"])
-                segno = -1 if n < 0 else 1
-                corpo = mn(abs(n))
-            elif tipo == "gruppo":
-                segno = -1 if x.get("segno", 1) < 0 else 1
-                corpo = parentesi(mostra_espressione(x["elementi"], contenitore=False))
-            elif tipo == "prodotto":
-                segno = 1
-                corpo = _mostra_prodotto(x)
-            elif tipo == "frac":
-                segno = -1 if int(x.get("segno", 1)) < 0 else 1
-                frazione_nodo = frac(int(x.get("n") or 0), int(x.get("d") or 1))
-                if int(x.get("segno", 1)) < 0:
-                    frazione_nodo = -frazione_nodo
-                corpo = frac_mathml(frazione_nodo)
-            else:
-                segno = 1
-                corpo = str(x)
+        tipo = x.get("tipo")
+        if tipo == "numero":
+            numero_valore = x["valore"]
+            segno = _segno_valore(x)
+            corpo = mn(abs(numero_valore))
+        elif tipo == "frac":
+            segno = _segno_valore(x)
+            corpo = _corpo_frazione(x)
+        elif tipo == "gruppo":
+            segno = _segno_valore(x)
+            corpo = parentesi(mostra_espressione(x["elementi"], False))
+        elif tipo == "prodotto":
+            segno = 1
+            corpo = _mostra_prodotto(x)
         else:
-            segno = -1 if x.segno < 0 else 1
-            corpo = frac_mathml(x)
+            segno = 1
+            corpo = str(x)
+        if x.get("barrato"):
+            corpo = barrato(corpo)
         if i:
             parti.append(mo("−" if segno < 0 else "+"))
         elif segno < 0:
