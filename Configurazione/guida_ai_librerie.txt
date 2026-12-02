@@ -206,7 +206,9 @@ FINE LIBRERIA
   Entrambi i fattori rispettano ``max_den``. Il prodotto viene calcolato in
   modo esatto con ``Fraction`` e accettato solo se il denominatore ridotto
   del risultato e l'MCM complessivo restano entro ``max_den``. Inoltre il
-  risultato non deve diventare un intero, salvo richiesta esplicita.
+  risultato non deve diventare un intero, salvo richiesta esplicita. Se i
+  limiti non consentono due fattori frazionari non interi, uno dei fattori
+  può essere un intero, così il prodotto resta comunque rappresentabile.
   
   Parametri:
       max_den: int - Limite per i denominatori dei fattori e del prodotto.
@@ -217,7 +219,7 @@ FINE LIBRERIA
       mcm_corrente: int - MCM già raggiunto dall'espressione.
   
   Restituisce:
-      dict - Nodo ``prodotto`` con due fattori frazionari.
+      dict - Nodo ``prodotto`` con due fattori numerici compatibili.
   
   Esempio:
       genera_prodotto_frazioni(max_den=20) restituisce un nodo ``prodotto``.
@@ -275,7 +277,7 @@ FINE LIBRERIA
 - Dichiarazione: `METODO genera_prodotto_interi DA metodi.generazione`
 
 ### genera_espressione
-- Firma: `rmin: int=-20, rmax: int=20, nmin: int=-10, nmax: int=10, numero_numeri: int=4, numeri_moltiplicati: int=1, escludi_zero: bool=True, risultato: int | Fraction | None=None, tipo_numero: str='interi', max_den: int=60 -> list[dict]`
+- Firma: `rmin: int=-20, rmax: int=20, nmin: int=-10, nmax: int=10, numero_numeri: int=4, numeri_moltiplicati: int=1, escludi_zero: bool=True, risultato: int | Fraction | None=None, tipo_numero: str='interi', max_den: int=60, coppia_opposti: bool=False -> list[dict]`
 - Docstring:
   Genera una somma di interi o frazioni con risultati controllati.
   
@@ -285,6 +287,13 @@ FINE LIBRERIA
   chiusura richiesto da ``risultato`` è calcolato con ``Fraction``. Ogni
   denominatore rispetta ``max_den`` e l'MCM dell'espressione resta entro il
   limite.
+  
+  Con ``coppia_opposti=True`` due dei ``numero_numeri`` termini richiesti
+  diventano ``+x`` e ``-x`` allo stesso livello di somma. La coppia è sempre
+  non nulla e si annulla esattamente (``x + (-x) = 0``), quindi non altera il
+  ``risultato`` finale e funziona allo stesso modo per interi e frazioni. Se i
+  termini disponibili non bastano per la coppia e l'eventuale termine di
+  chiusura, viene sollevato ``ValueError``.
   
   Parametri:
       rmin: int - Limite inferiore del risultato obiettivo intero.
@@ -297,12 +306,15 @@ FINE LIBRERIA
       risultato: int | Fraction | None - Risultato desiderato, se impostato.
       tipo_numero: str - Tipo dei termini: ``interi`` oppure ``frazioni``.
       max_den: int - Denominatore massimo per la modalità frazioni.
+      coppia_opposti: bool - Se vero, inserisce due termini opposti nello
+          stesso livello di somma, senza modificarne il conteggio totale.
   
   Restituisce:
       list[dict] - Elenco di nodi che forma l'espressione.
   
   Esempio:
-      genera_espressione(numero_numeri=4, numeri_moltiplicati=1)
+      genera_espressione(numero_numeri=4, numeri_moltiplicati=1,
+                         coppia_opposti=True)
 - Dichiarazione: `METODO genera_espressione DA metodi.generazione`
 
 ### genera_annidata

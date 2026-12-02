@@ -81,6 +81,10 @@ def genera_denominatore(max_den: int = 60, mcm_corrente: int = 1,
         if includi_interi and mcm_corrente == 1:
             return 1
         raise ValueError("max_den è troppo piccolo per generare un denominatore.")
+    if mcm_corrente > max_den:
+        raise ValueError(
+            "Nessun denominatore compatibile: l'MCM corrente supera max_den."
+        )
     candidati = denominatori_ammessi(max_den)
     if includi_interi:
         candidati = [1] + candidati
@@ -90,7 +94,10 @@ def genera_denominatore(max_den: int = 60, mcm_corrente: int = 1,
         if math.lcm(mcm_corrente, denominatore) <= max_den
     ]
     if not compatibili:
-        raise ValueError("Nessun denominatore compatibile con max_den e l'MCM corrente.")
+        raise ValueError(
+            "Nessun denominatore compatibile con max_den e l'MCM corrente "
+            f"(max_den={max_den}, mcm={mcm_corrente})."
+        )
     return random.choice(compatibili)
 
 
@@ -148,7 +155,9 @@ def genera_prodotto_frazioni(max_den: int = 60, min_num: int = -9,
     Entrambi i fattori rispettano ``max_den``. Il prodotto viene calcolato in
     modo esatto con ``Fraction`` e accettato solo se il denominatore ridotto
     del risultato e l'MCM complessivo restano entro ``max_den``. Inoltre il
-    risultato non deve diventare un intero, salvo richiesta esplicita.
+    risultato non deve diventare un intero, salvo richiesta esplicita. Se i
+    limiti non consentono due fattori frazionari non interi, uno dei fattori
+    può essere un intero, così il prodotto resta comunque rappresentabile.
 
     Parametri:
         max_den: int - Limite per i denominatori dei fattori e del prodotto.
@@ -159,38 +168,61 @@ def genera_prodotto_frazioni(max_den: int = 60, min_num: int = -9,
         mcm_corrente: int - MCM già raggiunto dall'espressione.
 
     Restituisce:
-        dict - Nodo ``prodotto`` con due fattori frazionari.
+        dict - Nodo ``prodotto`` con due fattori numerici compatibili.
 
     Esempio:
         genera_prodotto_frazioni(max_den=20) restituisce un nodo ``prodotto``.
     """
     if isinstance(mcm_corrente, bool) or not isinstance(mcm_corrente, int) or mcm_corrente <= 0:
         raise ValueError("mcm_corrente deve essere un intero positivo.")
-    for _ in range(3000):
-        primo = genera_frazione(
-            max_den=max_den,
-            min_num=min_num,
-            max_num=max_num,
-            escludi_zero=escludi_zero,
-            includi_interi=False,
+    if isinstance(max_den, bool) or not isinstance(max_den, int) or max_den <= 0:
+        raise ValueError("max_den deve essere un intero positivo.")
+    if mcm_corrente > max_den:
+        raise ValueError(
+            "Nessun prodotto compatibile: l'MCM corrente supera max_den."
         )
-        secondo = genera_frazione(
-            max_den=max_den,
-            min_num=min_num,
-            max_num=max_num,
-            escludi_zero=escludi_zero,
-            includi_interi=False,
+    candidati = denominatori_ammessi(max_den) if max_den > 1 else []
+    denominatore_utile = any(
+        math.lcm(mcm_corrente, denominatore) <= max_den
+        for denominatore in candidati
+        if denominatore > 1
+    )
+    if not denominatore_utile and not includi_interi:
+        raise ValueError(
+            "Nessun prodotto frazionario compatibile con max_den e l'MCM corrente."
         )
-        valore = Fraction(valore_elemento(primo)) * Fraction(valore_elemento(secondo))
-        if escludi_zero and valore == 0:
-            continue
-        if valore.denominator == 1 and not includi_interi:
-            continue
-        if valore.denominator > max_den:
-            continue
-        if math.lcm(mcm_corrente, valore.denominator) > max_den:
-            continue
-        return prodotto(primo, secondo)
+    # Con max_den=2 ogni frazione ha denominatore 2 e numeratore dispari, quindi
+    # due fattori frazionari darebbero denominatore 4: serve subito un intero.
+    if max_den == 2 or not denominatore_utile:
+        passate = ((600, True),)
+    else:
+        passate = ((3000, False), (600, True))
+    for tentativi, fattori_interi in passate:
+        for _ in range(tentativi):
+            primo = genera_frazione(
+                max_den=max_den,
+                min_num=min_num,
+                max_num=max_num,
+                escludi_zero=escludi_zero,
+                includi_interi=fattori_interi,
+            )
+            secondo = genera_frazione(
+                max_den=max_den,
+                min_num=min_num,
+                max_num=max_num,
+                escludi_zero=escludi_zero,
+                includi_interi=fattori_interi,
+            )
+            valore = Fraction(valore_elemento(primo)) * Fraction(valore_elemento(secondo))
+            if escludi_zero and valore == 0:
+                continue
+            if valore.denominator == 1 and not includi_interi:
+                continue
+            if valore.denominator > max_den:
+                continue
+            if math.lcm(mcm_corrente, valore.denominator) > max_den:
+                continue
+            return prodotto(primo, secondo)
     raise ValueError(
         "Nessun prodotto di frazioni con denominatore controllato rispetta i limiti."
     )
@@ -261,11 +293,93 @@ def genera_prodotto_interi(minimo: int = -10, massimo: int = 10,
     )
 
 
+def _genera_coppia_opposti(nmin: int, nmax: int, tipo_numero: str,
+                           max_den: int,
+                           mcm_corrente: int = 1) -> tuple[list[dict], int]:
+    """Genera due termini opposti (+x e -x) per lo stesso livello di somma.
+
+    La coppia riusa la stessa rappresentazione del termine ``x`` e ne inverte
+    soltanto il segno, così il valore esatto resta ``x + (-x) = 0`` sia per gli
+    interi sia per le frazioni. La coppia non è mai nulla, quindi non può
+    produrre ``0`` e ``-0``. In modalità frazioni il denominatore di ``x``
+    viene scelto compatibilmente con ``max_den`` e con l'MCM corrente.
+
+    Parametri:
+        nmin: int - Limite inferiore dei termini casuali.
+        nmax: int - Limite superiore dei termini casuali.
+        tipo_numero: str - Tipo dei termini: ``interi`` oppure ``frazioni``.
+        max_den: int - Denominatore massimo per la modalità frazioni.
+        mcm_corrente: int - MCM già raggiunto dall'espressione.
+
+    Restituisce:
+        tuple[list[dict], int] - I due nodi opposti e l'MCM aggiornato.
+
+    Esempio:
+        _genera_coppia_opposti(-9, 9, "frazioni", 60)
+    """
+    if nmin == 0 and nmax == 0:
+        raise ValueError(
+            "La coppia di termini opposti richiede almeno un valore non nullo."
+        )
+    if tipo_numero == "interi":
+        valore = casuale_intero(nmin, nmax, True)
+        return [numero(valore), numero(-valore)], mcm_corrente
+    if tipo_numero != "frazioni":
+        raise ValueError("Il tipo di numero deve essere 'interi' o 'frazioni'.")
+    nodo = genera_frazione(
+        max_den=max_den,
+        min_num=nmin,
+        max_num=nmax,
+        escludi_zero=True,
+        mcm_corrente=mcm_corrente,
+    )
+    valore = Fraction(valore_elemento(nodo))
+    if valore == 0:
+        raise ValueError("La coppia di termini opposti non può essere nulla.")
+    nuovo_mcm = math.lcm(mcm_corrente, valore.denominator)
+    if valore.denominator > max_den or nuovo_mcm > max_den:
+        raise ValueError(
+            "La coppia di termini opposti non rispetta max_den o l'MCM corrente."
+        )
+    opposto = _copia_elemento(nodo)
+    if opposto.get("tipo") == "numero":
+        opposto["valore"] = -opposto["valore"]
+    elif opposto.get("tipo") == "frac":
+        opposto["segno"] = -int(opposto.get("segno", 1))
+    else:
+        raise ValueError("Nodo non valido per una coppia di termini opposti.")
+    return [nodo, opposto], nuovo_mcm
+
+
 def _genera_espressione_frazioni(nmin: int, nmax: int, numero_numeri: int,
                                  numeri_moltiplicati: int, escludi_zero: bool,
                                  max_den: int,
-                                 risultato: int | Fraction | None) -> list[dict]:
-    """Costruisce un'espressione di frazioni senza il termine mancante intero."""
+                                 risultato: int | Fraction | None,
+                                 coppia_opposti: bool = False) -> list[dict]:
+    """Costruisce un'espressione di frazioni senza il termine mancante intero.
+
+    Con ``coppia_opposti`` riserva due posti della somma a una coppia ``+x`` e
+    ``-x`` con lo stesso denominatore. La coppia vale zero, quindi il termine
+    mancante e il risultato finale restano invariati, mentre l'MCM continua a
+    rispettare ``max_den``.
+
+    Parametri:
+        nmin: int - Limite inferiore dei numeratori.
+        nmax: int - Limite superiore dei numeratori.
+        numero_numeri: int - Numero complessivo dei termini.
+        numeri_moltiplicati: int - Numero dei prodotti nell'espressione.
+        escludi_zero: bool - Se vero, evita termini e risultati pari a zero.
+        max_den: int - Denominatore massimo consentito.
+        risultato: int | Fraction | None - Risultato desiderato, se impostato.
+        coppia_opposti: bool - Se vero, aggiunge due termini opposti allo
+            stesso livello di somma.
+
+    Restituisce:
+        list[dict] - Elenco di nodi che forma l'espressione frazionaria.
+
+    Esempio:
+        _genera_espressione_frazioni(-9, 9, 4, 1, True, 60, None, True)
+    """
     minimo = max(-9, min(9, nmin))
     massimo = min(9, max(-9, nmax))
     if minimo > massimo:
@@ -273,12 +387,37 @@ def _genera_espressione_frazioni(nmin: int, nmax: int, numero_numeri: int,
     quantita_numeri = numero_numeri - numeri_moltiplicati
     if risultato is not None:
         quantita_numeri -= 1
+    if coppia_opposti:
+        quantita_numeri -= 2
     if quantita_numeri < 0:
-        raise ValueError("Numero di termini insufficiente per il risultato richiesto.")
+        raise ValueError(
+            "Numero di termini insufficiente per la coppia di opposti "
+            "e il risultato richiesto."
+        )
+    if max_den < 2:
+        raise ValueError(
+            "max_den è troppo piccolo per generare un'espressione frazionaria."
+        )
+    if risultato is not None:
+        residuo = Fraction(risultato).denominator
+        for primo in PRIMI_DENOMINATORI:
+            while residuo % primo == 0:
+                residuo //= primo
+        if residuo != 1:
+            raise ValueError(
+                "Il risultato richiesto non è realizzabile con i denominatori ammessi."
+            )
+    candidati = denominatori_ammessi(max_den)
     for _ in range(3000):
         termini: list[dict] = []
         mcm_corrente = 1
+        valido = True
         for _ in range(numeri_moltiplicati):
+            if not any(
+                math.lcm(mcm_corrente, d) <= max_den for d in candidati
+            ):
+                valido = False
+                break
             termine = genera_prodotto_frazioni(
                 max_den=max_den,
                 min_num=minimo,
@@ -291,7 +430,14 @@ def _genera_espressione_frazioni(nmin: int, nmax: int, numero_numeri: int,
                 mcm_corrente,
                 Fraction(valore_elemento(termine)).denominator,
             )
+        if not valido:
+            continue
         for _ in range(quantita_numeri):
+            if not any(
+                math.lcm(mcm_corrente, d) <= max_den for d in candidati
+            ):
+                valido = False
+                break
             termine = genera_frazione(
                 max_den=max_den,
                 min_num=minimo,
@@ -300,23 +446,40 @@ def _genera_espressione_frazioni(nmin: int, nmax: int, numero_numeri: int,
                 mcm_corrente=mcm_corrente,
             )
             termini.append(termine)
-            mcm_corrente = math.lcm(mcm_corrente, int(termine["d"]))
+            mcm_corrente = math.lcm(
+                mcm_corrente,
+                Fraction(valore_elemento(termine)).denominator,
+            )
+        if not valido:
+            continue
         parziale = Fraction(calcolo_totale(termini))
         if risultato is None:
             if escludi_zero and parziale == 0:
                 continue
-            random.shuffle(termini)
-            return termini
-        mancante = Fraction(risultato) - parziale
-        if mancante == 0 and escludi_zero:
-            continue
-        if mancante.denominator > max_den:
-            continue
-        if math.lcm(mcm_corrente, mancante.denominator) > max_den:
-            continue
-        if not (minimo <= mancante.numerator <= massimo):
-            continue
-        termini.append(numero(mancante))
+        else:
+            mancante = Fraction(risultato) - parziale
+            if mancante == 0 and escludi_zero:
+                continue
+            if mancante.denominator > max_den:
+                continue
+            if math.lcm(mcm_corrente, mancante.denominator) > max_den:
+                continue
+            if not (minimo <= mancante.numerator <= massimo):
+                continue
+            termini.append(numero(mancante))
+            mcm_corrente = math.lcm(mcm_corrente, mancante.denominator)
+        if coppia_opposti:
+            try:
+                coppia, mcm_corrente = _genera_coppia_opposti(
+                    nmin=minimo,
+                    nmax=massimo,
+                    tipo_numero="frazioni",
+                    max_den=max_den,
+                    mcm_corrente=mcm_corrente,
+                )
+            except ValueError:
+                continue
+            termini.extend(coppia)
         random.shuffle(termini)
         return termini
     raise ValueError("Nessuna espressione frazionaria valida per i limiti richiesti.")
@@ -329,7 +492,8 @@ def genera_espressione(rmin: int = -20, rmax: int = 20,
                        escludi_zero: bool = True,
                        risultato: int | Fraction | None = None,
                        tipo_numero: str = "interi",
-                       max_den: int = 60) -> list[dict]:
+                       max_den: int = 60,
+                       coppia_opposti: bool = False) -> list[dict]:
     """Genera una somma di interi o frazioni con risultati controllati.
 
     Con ``tipo_numero="interi"`` conserva il generatore storico basato sul
@@ -338,6 +502,13 @@ def genera_espressione(rmin: int = -20, rmax: int = 20,
     chiusura richiesto da ``risultato`` è calcolato con ``Fraction``. Ogni
     denominatore rispetta ``max_den`` e l'MCM dell'espressione resta entro il
     limite.
+
+    Con ``coppia_opposti=True`` due dei ``numero_numeri`` termini richiesti
+    diventano ``+x`` e ``-x`` allo stesso livello di somma. La coppia è sempre
+    non nulla e si annulla esattamente (``x + (-x) = 0``), quindi non altera il
+    ``risultato`` finale e funziona allo stesso modo per interi e frazioni. Se i
+    termini disponibili non bastano per la coppia e l'eventuale termine di
+    chiusura, viene sollevato ``ValueError``.
 
     Parametri:
         rmin: int - Limite inferiore del risultato obiettivo intero.
@@ -350,12 +521,15 @@ def genera_espressione(rmin: int = -20, rmax: int = 20,
         risultato: int | Fraction | None - Risultato desiderato, se impostato.
         tipo_numero: str - Tipo dei termini: ``interi`` oppure ``frazioni``.
         max_den: int - Denominatore massimo per la modalità frazioni.
+        coppia_opposti: bool - Se vero, inserisce due termini opposti nello
+            stesso livello di somma, senza modificarne il conteggio totale.
 
     Restituisce:
         list[dict] - Elenco di nodi che forma l'espressione.
 
     Esempio:
-        genera_espressione(numero_numeri=4, numeri_moltiplicati=1)
+        genera_espressione(numero_numeri=4, numeri_moltiplicati=1,
+                           coppia_opposti=True)
     """
     valori = (rmin, rmax, nmin, nmax, numero_numeri, numeri_moltiplicati)
     if not all(isinstance(x, int) and not isinstance(x, bool) for x in valori):
@@ -368,6 +542,12 @@ def genera_espressione(rmin: int = -20, rmax: int = 20,
         raise ValueError("Il tipo di numero deve essere 'interi' o 'frazioni'.")
     if isinstance(max_den, bool) or not isinstance(max_den, int) or max_den <= 0:
         raise ValueError("max_den deve essere un intero positivo.")
+    if not isinstance(coppia_opposti, bool):
+        raise ValueError("coppia_opposti deve essere un booleano.")
+    if coppia_opposti and nmin == 0 and nmax == 0:
+        raise ValueError(
+            "La coppia di termini opposti richiede almeno un valore non nullo."
+        )
     if risultato is not None:
         if isinstance(risultato, bool) or not isinstance(risultato, (int, Fraction)):
             raise ValueError("Il risultato deve essere un intero o una Fraction.")
@@ -385,6 +565,7 @@ def genera_espressione(rmin: int = -20, rmax: int = 20,
             escludi_zero=escludi_zero,
             max_den=max_den,
             risultato=risultato,
+            coppia_opposti=coppia_opposti,
         )
     obiettivo = (
         casuale_intero(rmin, rmax, escludi_zero)
@@ -392,6 +573,12 @@ def genera_espressione(rmin: int = -20, rmax: int = 20,
         else int(risultato)
     )
     quantita_numeri = numero_numeri - numeri_moltiplicati - 1
+    if coppia_opposti:
+        quantita_numeri -= 2
+    if quantita_numeri < 0:
+        raise ValueError(
+            "Numero di termini insufficiente per la coppia di opposti."
+        )
     for _ in range(6000):
         termini = []
         parziale = 0
@@ -403,6 +590,14 @@ def genera_espressione(rmin: int = -20, rmax: int = 20,
             n = genera_intero(nmin, nmax, escludi_zero)
             termini.append(n)
             parziale += n["valore"]
+        if coppia_opposti:
+            coppia, _ = _genera_coppia_opposti(
+                nmin=nmin,
+                nmax=nmax,
+                tipo_numero="interi",
+                max_den=max_den,
+            )
+            termini.extend(coppia)
         mancante = obiettivo - parziale
         if (
             (not escludi_zero or mancante != 0)
