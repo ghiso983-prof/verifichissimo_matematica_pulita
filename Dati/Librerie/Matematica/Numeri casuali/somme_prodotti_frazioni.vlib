@@ -1,6 +1,6 @@
 LIBRERIA somme_prodotti_frazioni
   NOME "Somme e prodotti di frazioni"
-  DESCRIZIONE "Espressioni numeriche con somme, prodotti e parentesi frazionali, con denominatori controllati da max_den."
+  DESCRIZIONE "Espressioni numeriche con somme, prodotti e parentesi frazionali, con denominatori composti solo di potenze dei semi primi 2 e 5 entro max_den (default 33)."
   VERSIONE 1
 
   METODI ESTERNI
@@ -16,7 +16,7 @@ LIBRERIA somme_prodotti_frazioni
       modalita = "totale"
       tipo_numero = "frazioni"
       mescola = false
-      max_den = 40
+      max_den = 33
     FINE DATI
     CODICE
 def genera(dati):
@@ -38,7 +38,7 @@ FINE CODICE
       modalita = "livelli"
       tipo_numero = "frazioni"
       mescola = false
-      max_den = 40
+      max_den = 33
     FINE DATI
     CODICE
 def genera(dati):
@@ -60,7 +60,7 @@ FINE CODICE
       modalita = "passo"
       tipo_numero = "frazioni"
       mescola = false
-      max_den = 40
+      max_den = 33
     FINE DATI
     CODICE
 def genera(dati):
@@ -82,7 +82,7 @@ FINE CODICE
       modalita = "totale"
       tipo_numero = "frazioni"
       mescola = false
-      max_den = 40
+      max_den = 33
     FINE DATI
     CODICE
 def genera(dati):
@@ -104,7 +104,7 @@ FINE CODICE
       modalita = "livelli"
       tipo_numero = "frazioni"
       mescola = false
-      max_den = 40
+      max_den = 33
     FINE DATI
     CODICE
 def genera(dati):
@@ -126,7 +126,7 @@ FINE CODICE
       modalita = "passo"
       tipo_numero = "frazioni"
       mescola = false
-      max_den = 40
+      max_den = 33
     FINE DATI
     CODICE
 def genera(dati):

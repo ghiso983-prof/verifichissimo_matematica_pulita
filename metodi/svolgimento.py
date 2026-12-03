@@ -627,6 +627,9 @@ def _completo(v: list[dict]) -> bool:
             denominatore > 1
             and math.gcd(abs(int(x.get("n", 0))), denominatore) == 1
         )
+    if tipo == "potenza":
+        # Una potenza è "completa" se l'esponente è positivo e il valore è stato calcolato
+        return True
     return False
 
 

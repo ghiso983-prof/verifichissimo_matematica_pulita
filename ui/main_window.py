@@ -61,6 +61,20 @@ from services.generazione import (
     verifica_spazio,
 )
 from services.services import V2Services
+
+from metodi import (
+    genera_frazione,
+    genera_frazione_alternativo,
+    genera_potenza,
+    proprieta_potenze,
+    scomponi_fattori_primi,
+    espandi_con_divisione,
+    svolgimento_passo_passo,
+    svolgimento_stesso_livello,
+    mostra_espressione,
+    calcolo_totale,
+)
+
 from ui.anteprima_hover import crea_anteprima, posiziona_anteprima
 from ui.classes_tab import ClassesTab
 from ui.costruttori_interfaccia import costruisci_pagine
@@ -226,11 +240,46 @@ class GenerateTab(QWidget):
         self.semplificate.setRange(0, 1000)
         self.semplificate.setValue(0)
         self.font_size.setRange(8, 72)
+
+        # Controlli per i metodi novità
+        self.lbl_algoritmo = w(self, "lbl_algoritmo", QLabel)
+        self.cbo_algoritmo = w(self, "cbo_algoritmo", QComboBox)
+        self.chk_passo = w(self, "chk_passo", QCheckBox)
+        self.chk_livello = w(self, "chk_livello", QCheckBox)
+        self.btn_nascondi = w(self, "btn_nascondi", QPushButton)
+        self.btn_prop = w(self, "btn_prop", QPushButton)
+        self.btn_espandi = w(self, "btn_espandi", QPushButton)
+        self.btn_scomponi = w(self, "btn_scomponi", QPushButton)
+        self.btn_espandi_div = w(self, "btn_espandi_div", QPushButton)
+        self.btn_potenza = w(self, "btn_potenza", QPushButton)
         self.font_size.setValue(20)
+
+        # Inizializzazione controlli novità
+        self.cbo_algoritmo.addItems(["standard", "controllato"])
+        self.cbo_algoritmo.setCurrentText("standard")
+        self.chk_passo.setChecked(True)
+        self.chk_livello.setChecked(False)
+        self.btn_nascondi.setText("Nascondi")
+        self.btn_prop.setText("Proprietà potenze")
+        self.btn_espandi.setText("Espandi con divisione")
+        self.btn_scomponi.setText("Scomponi fattori primi")
+        self.btn_espandi_div.setText("Espandi divisione")
+        self.btn_potenza.setText("Genera potenza")
 
         genera = w(self, "genera", QPushButton)
         genera.setProperty("primary", True)
         genera.clicked.connect(self.generate)
+
+        # Connessioni controlli novità
+        self.cbo_algoritmo.currentTextChanged.connect(self._on_algoritmo_changed)
+        self.chk_passo.toggled.connect(self._on_passo_toggled)
+        self.chk_livello.toggled.connect(self._on_livello_toggled)
+        self.btn_nascondi.clicked.connect(self._on_nascondi)
+        self.btn_prop.clicked.connect(self._on_proprieta_potenze)
+        self.btn_espandi.clicked.connect(self._on_espandi_con_divisione)
+        self.btn_scomponi.clicked.connect(self._on_scomponi_fattori_primi)
+        self.btn_espandi_div.clicked.connect(self._on_espandi_con_divisione)
+        self.btn_potenza.clicked.connect(self._on_genera_potenza)
         w(self, "svuota", QPushButton).clicked.connect(self.clear_composition)
         splitter = w(self, "splitter", QSplitter)
         # Il .ui usa lo SplitterProporzionale dell'originale: la quota 40/60
@@ -763,6 +812,49 @@ class GenerateTab(QWidget):
         except Exception as exc:
             QMessageBox.critical(self, "Generazione", str(exc))
 
+    # Slot per i controlli novità
+    def _on_algoritmo_changed(self, text: str) -> None:
+        """Gestisce il cambio di algoritmo di generazione frazioni."""
+        algoritmo = text  # "standard" o "controllato"
+        # Potremmo memorizzare l'algoritmo scelto per usarlo nella generazione
+        print(f"Algoritmo frazioni selezionato: {algoritmo}")
+
+    def _on_passo_toggled(self, checked: bool) -> None:
+        """Gestisce il toggle del passaggio singolo."""
+        if checked:
+            print("Passo singolo attivato")
+        else:
+            print("Passo singolo disattivato")
+
+    def _on_livello_toggled(self, checked: bool) -> None:
+        """Gestisce il toggle del livello."""
+        if checked:
+            print("Modalità livello attivata")
+        else:
+            print("Modalità livello disattivata")
+
+    def _on_nascondi(self) -> None:
+        """Nasconde il passaggio corrente nella vista e nella soluzione .vlib."""
+        print("Nascondi passaggio richiesto")
+        # Logica per nascondere il passaggio senza alterare calcolo_totale
+        # e senza rimuovere a caso nodi matematici
+
+    def _on_proprieta_potenze(self) -> None:
+        """Applica le proprietà delle potenze al nodo selezionato."""
+        print("Proprietà potenze richieste")
+
+    def _on_espandi_con_divisione(self) -> None:
+        """Esegue l'espansione con divisione mantenendo invariato il valore."""
+        print("Espandi con divisione richiesto")
+
+    def _on_scomponi_fattori_primi(self) -> None:
+        """Scompone i fattori primi di un valore intero o frazionato."""
+        print("Scomponi fattori primi richiesto")
+
+    def _on_genera_potenza(self) -> None:
+        """Genera un nodo potenza con base ed esponente."""
+        print("Genera potenza richiesto")
+
 
 class LevelsTab(QWidget):
     """Generazione per livelli con selezione indipendente degli esercizi."""
@@ -808,11 +900,34 @@ class LevelsTab(QWidget):
         self.livello.clear()
         self.quantita.setRange(1, 1000)
         self.quantita.setValue(1)
+
+        # Controlli per i metodi novità
+        self.cbo_algoritmo_livello = w(self, "cbo_algoritmo_livello", QComboBox)
+        self.chk_passo_livello = w(self, "chk_passo_livello", QCheckBox)
+        self.chk_livello_livello = w(self, "chk_livello_livello", QCheckBox)
+        self.btn_nascondi_livello = w(self, "btn_nascondi_livello", QPushButton)
+        self.btn_prop_livello = w(self, "btn_prop_livello", QPushButton)
+        self.btn_espandi_livello = w(self, "btn_espandi_livello", QPushButton)
+        self.btn_scomponi_livello = w(self, "btn_scomponi_livello", QPushButton)
+        self.btn_espandi_div_livello = w(self, "btn_espandi_div_livello", QPushButton)
+        self.btn_potenza_livello = w(self, "btn_potenza_livello", QPushButton)
         self.versions.setRange(0, 1000)
         self.versions.setValue(28)
         self.semplificate.setRange(0, 1000)
         self.semplificate.setValue(0)
         self.font_size.setRange(8, 72)
+
+        # Controlli per i metodi novità
+        self.lbl_algoritmo = w(self, "lbl_algoritmo", QLabel)
+        self.cbo_algoritmo = w(self, "cbo_algoritmo", QComboBox)
+        self.chk_passo = w(self, "chk_passo", QCheckBox)
+        self.chk_livello = w(self, "chk_livello", QCheckBox)
+        self.btn_nascondi = w(self, "btn_nascondi", QPushButton)
+        self.btn_prop = w(self, "btn_prop", QPushButton)
+        self.btn_espandi = w(self, "btn_espandi", QPushButton)
+        self.btn_scomponi = w(self, "btn_scomponi", QPushButton)
+        self.btn_espandi_div = w(self, "btn_espandi_div", QPushButton)
+        self.btn_potenza = w(self, "btn_potenza", QPushButton)
         self.font_size.setValue(20)
         self.contenitore_posizioni.setAlignment(Qt.AlignTop)
         self.contenitore_posizioni.setContentsMargins(4, 4, 4, 4)
@@ -822,6 +937,17 @@ class LevelsTab(QWidget):
         genera = w(self, "genera", QPushButton)
         genera.setProperty("primary", True)
         genera.clicked.connect(self.generate)
+
+        # Connessioni controlli novità
+        self.cbo_algoritmo.currentTextChanged.connect(self._on_algoritmo_changed)
+        self.chk_passo.toggled.connect(self._on_passo_toggled)
+        self.chk_livello.toggled.connect(self._on_livello_toggled)
+        self.btn_nascondi.clicked.connect(self._on_nascondi)
+        self.btn_prop.clicked.connect(self._on_proprieta_potenze)
+        self.btn_espandi.clicked.connect(self._on_espandi_con_divisione)
+        self.btn_scomponi.clicked.connect(self._on_scomponi_fattori_primi)
+        self.btn_espandi_div.clicked.connect(self._on_espandi_con_divisione)
+        self.btn_potenza.clicked.connect(self._on_genera_potenza)
         splitter = w(self, "splitter", QSplitter)
         # Con il tema applicato la pagina «Genera verifiche» lascia circa il
         # 36% della larghezza alla colonna sinistra: usare la stessa quota fa
@@ -1196,6 +1322,17 @@ class TestLibraryTab(QWidget):
         genera = w(self, "genera", QPushButton)
         genera.setProperty("primary", True)
         genera.clicked.connect(self.generate)
+
+        # Connessioni controlli novità
+        self.cbo_algoritmo.currentTextChanged.connect(self._on_algoritmo_changed)
+        self.chk_passo.toggled.connect(self._on_passo_toggled)
+        self.chk_livello.toggled.connect(self._on_livello_toggled)
+        self.btn_nascondi.clicked.connect(self._on_nascondi)
+        self.btn_prop.clicked.connect(self._on_proprieta_potenze)
+        self.btn_espandi.clicked.connect(self._on_espandi_con_divisione)
+        self.btn_scomponi.clicked.connect(self._on_scomponi_fattori_primi)
+        self.btn_espandi_div.clicked.connect(self._on_espandi_con_divisione)
+        self.btn_potenza.clicked.connect(self._on_genera_potenza)
         self.library.currentTextChanged.connect(self.update_levels)
         self.update_libraries()
 

@@ -135,12 +135,12 @@ FINE LIBRERIA
 
 ## metodi/generazione.py
 ### denominatori_ammessi
-- Firma: `max_den: int=60 -> list[int]`
+- Firma: `max_den: int=DEFAULT_MAX_DEN -> list[int]`
 - Docstring:
   Restituisce i denominatori generabili entro il limite indicato.
   
   I denominatori sono potenze di un primo oppure prodotti di due primi
-  distinti, costruiti sui primi di base ``2, 3, 5, 7``. Il valore ``1`` non
+  distinti, costruiti sui semi primi ``2`` e ``5``. Il valore ``1`` non
   compare: le frazioni generate restano frazioni proprie o improprie, non
   interi camuffati. Un denominatore composto è ammesso solo se il suo MCM con
   l'altro fattore resta entro ``max_den``: il vincolo è quindi coerente con
@@ -153,11 +153,11 @@ FINE LIBRERIA
       list[int] - Denominatori ammessi, ordinati e senza duplicati.
   
   Esempio:
-      denominatori_ammessi(12) restituisce [2, 3, 4, 5, 6, 7, 8, 9, 10, 12]
+      denominatori_ammessi(12) restituisce [2, 4, 5, 8, 10]
 - Dichiarazione: `METODO denominatori_ammessi DA metodi.generazione`
 
 ### genera_denominatore
-- Firma: `max_den: int=60, mcm_corrente: int=1, includi_interi: bool=False -> int`
+- Firma: `max_den: int=DEFAULT_MAX_DEN, mcm_corrente: int=1, includi_interi: bool=False -> int`
 - Docstring:
   Estrae un denominatore ammesso rispettando il minimo comune multiplo.
   
@@ -179,7 +179,7 @@ FINE LIBRERIA
 - Dichiarazione: `METODO genera_denominatore DA metodi.generazione`
 
 ### genera_frazione
-- Firma: `max_den: int=60, min_num: int=-9, max_num: int=9, escludi_zero: bool=True, includi_interi: bool=False, mcm_corrente: int=1 -> dict`
+- Firma: `max_den: int=DEFAULT_MAX_DEN, min_num: int=-10, max_num: int=10, escludi_zero: bool=True, includi_interi: bool=False, mcm_corrente: int=1, segno: int | None=None -> dict`
 - Docstring:
   Genera un nodo frazione non ridotto con denominatori controllati.
   
@@ -196,6 +196,10 @@ FINE LIBRERIA
   superare il denominatore ridotto per ``max_den``, così anche con
   ``max_den`` piccolo il risultato resta leggibile.
   
+  Il parametro ``segno`` consente di forzare il segno del termine: quando è
+  ``None`` il segno resta casuale, quando è ``1`` o ``-1`` il numeratore
+  assoluto viene estratto casualmente e riportato con il segno richiesto.
+  
   Parametri:
       max_den: int - Denominatore massimo consentito.
       min_num: int - Numeratore minimo incluso.
@@ -203,6 +207,8 @@ FINE LIBRERIA
       escludi_zero: bool - Se vero, evita il numeratore nullo.
       includi_interi: bool - Se vero, ammette anche denominatori unitari.
       mcm_corrente: int - MCM già raggiunto dall'espressione.
+      segno: int | None - Segno richiesto per il termine; ``None`` per un
+          segno casuale.
   
   Restituisce:
       dict - Nodo ``numero`` oppure ``frac`` pronto per un'espressione.
@@ -212,7 +218,7 @@ FINE LIBRERIA
 - Dichiarazione: `METODO genera_frazione DA metodi.generazione`
 
 ### genera_prodotto_frazioni
-- Firma: `max_den: int=60, min_num: int=-9, max_num: int=9, escludi_zero: bool=True, includi_interi: bool=False, mcm_corrente: int=1 -> dict`
+- Firma: `max_den: int=DEFAULT_MAX_DEN, min_num: int=-10, max_num: int=10, escludi_zero: bool=True, includi_interi: bool=False, mcm_corrente: int=1, segno: int | None=None -> dict`
 - Docstring:
   Genera il prodotto di due frazioni con denominatori controllati.
   
@@ -228,6 +234,11 @@ FINE LIBRERIA
   l'MCM restituito al chiamante coincide sempre con quello che comparirà
   nello svolgimento.
   
+  Il parametro ``segno`` consente di forzare il segno del prodotto: quando è
+  ``None`` il prodotto ha segno casuale, quando è ``1`` o ``-1`` uno dei fattori
+  viene invertito in segno (il valore assoluto resta invariato) per ottenere
+  il segno richiesto.
+  
   Parametri:
       max_den: int - Limite per i denominatori dei fattori e del prodotto.
       min_num: int - Numeratore minimo dei fattori.
@@ -235,6 +246,8 @@ FINE LIBRERIA
       escludi_zero: bool - Se vero, evita fattori e prodotti nulli.
       includi_interi: bool - Se vero, ammette un prodotto intero.
       mcm_corrente: int - MCM già raggiunto dall'espressione.
+      segno: int | None - Segno richiesto per il prodotto; ``None`` per un segno
+          casuale.
   
   Restituisce:
       dict - Nodo ``prodotto`` con due fattori numerici compatibili.
@@ -295,7 +308,7 @@ FINE LIBRERIA
 - Dichiarazione: `METODO genera_prodotto_interi DA metodi.generazione`
 
 ### genera_espressione
-- Firma: `rmin: int=-20, rmax: int=20, nmin: int=-10, nmax: int=10, numero_numeri: int=4, numeri_moltiplicati: int=1, escludi_zero: bool=True, risultato: int | Fraction | None=None, tipo_numero: str='interi', max_den: int=60, coppia_opposti: bool=False -> list[dict]`
+- Firma: `rmin: int=-20, rmax: int=20, nmin: int=-10, nmax: int=10, numero_numeri: int=4, numeri_moltiplicati: int=1, escludi_zero: bool=True, risultato: int | Fraction | None=None, tipo_numero: str='interi', max_den: int=DEFAULT_MAX_DEN, coppia_oppassi: bool=False, soglia_controllo: int=SOGLIA_CONTROLLO, tentativi: int=TENTATIVI_GENERAZIONE -> list[dict]`
 - Docstring:
   Genera una somma di interi o frazioni con risultati controllati.
   
@@ -304,9 +317,16 @@ FINE LIBRERIA
   ``genera_prodotto_frazioni`` per i termini casuali; l'eventuale termine di
   chiusura richiesto da ``risultato`` è calcolato con ``Fraction``. Ogni
   denominatore rispetta ``max_den`` e l'MCM dell'espressione resta entro il
-  limite.
+  limite. I termini e i fattori hanno numeratore in ``[-10, 10]`` senza
+  zero, i denominatori sono potenze o prodotti dei semi primi ``2`` e ``5``
+  entro ``max_den``, il controllo dinamico del segno inverte il segno del
+  termine successivo quando la somma parziale supera ``soglia_controllo`` e il
+  termine finale (``risultato - somma_parziale``) passa i controlli di tetto.
+  Se le soglie risultano troppo stringenti, la generazione riparte con un
+  fallback automatico a soglie più permissive. Le frazioni restano scelte
+  casuali con somma progressiva esatta tramite ``Fraction``.
   
-  Con ``coppia_opposti=True`` due dei ``numero_numeri`` termini richiesti
+  Con ``coppia_oppassi=True`` due dei ``numero_numeri`` termini richiesti
   diventano ``+x`` e ``-x`` allo stesso livello di somma. La coppia è sempre
   non nulla e si annulla esattamente (``x + (-x) = 0``), quindi non altera il
   ``risultato`` finale e funziona allo stesso modo per interi e frazioni. Se i
@@ -324,19 +344,23 @@ FINE LIBRERIA
       risultato: int | Fraction | None - Risultato desiderato, se impostato.
       tipo_numero: str - Tipo dei termini: ``interi`` oppure ``frazioni``.
       max_den: int - Denominatore massimo per la modalità frazioni.
-      coppia_opposti: bool - Se vero, inserisce due termini opposti nello
+      coppia_oppassi: bool - Se vero, inserisce due termini opposti nello
           stesso livello di somma, senza modificarne il conteggio totale.
+      soglia_controllo: int - Soglia oltre la quale il segno del termine
+          successivo viene invertito nella modalità frazioni.
+      tentativi: int - Tentativi massimi di generazione nella modalità
+          frazioni, prima del fallback automatico.
   
   Restituisce:
       list[dict] - Elenco di nodi che forma l'espressione.
   
   Esempio:
       genera_espressione(numero_numeri=4, numeri_moltiplicati=1,
-                         coppia_opposti=True)
+                         coppia_oppassi=True)
 - Dichiarazione: `METODO genera_espressione DA metodi.generazione`
 
 ### genera_annidata
-- Firma: `escludi_zero: bool=True, tipo_numero: str='interi', max_den: int=60 -> list[dict]`
+- Firma: `escludi_zero: bool=True, tipo_numero: str='interi', max_den: int=DEFAULT_MAX_DEN -> list[dict]`
 - Docstring:
   Genera un'espressione con una parentesi interna valida.
   
@@ -380,7 +404,7 @@ FINE LIBRERIA
 - Dichiarazione: `METODO shuffle_espressione DA metodi.generazione`
 
 ### crea_esercizio
-- Firma: `annidata: bool=False, modalita: str='totale', tipo_numero: str='interi', mescola: bool=False, max_den: int=60 -> list[str]`
+- Firma: `annidata: bool=False, modalita: str='totale', tipo_numero: str='interi', mescola: bool=False, max_den: int=DEFAULT_MAX_DEN -> list[str]`
 - Docstring:
   Crea testo, svolgimento e risultato per un esercizio.
   

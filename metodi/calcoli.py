@@ -142,6 +142,11 @@ def _copia_elemento(x: dict) -> dict:
         copia = prodotto(*x["fattori"])
     elif tipo == "gruppo":
         copia = gruppo(x["elementi"], x.get("segno", 1))
+    elif tipo == "potenza":
+        from .generazione import genera_potenza
+        copia = genera_potenza(
+            x["base"], x["esponente"], x.get("segno_potenza", 1)
+        )
     else:
         raise ValueError("Tipo di elemento non riconosciuto: " + str(tipo))
     if x.get("barrato"):
@@ -194,6 +199,21 @@ def _valore_intero_elemento(x: object) -> int | Fraction:
             valore = calcolo_totale(x["elementi"])
             if x.get("segno", 1) < 0:
                 valore = -valore
+        elif tipo == "potenza":
+            # Potenza: (base^esponente) * segno_potenza
+            # segno_potenza è un segno ESTERNO applicato DOPO l'esponente
+            # Es. (-2)^3: base=-2, esponente=3, segno_potenza=1 -> -8
+            # Es. -(2^3): base=2, esponente=3, segno_potenza=-1 -> -8
+            # Es. -2^2: base=2, esponente=2, segno_potenza=-1 -> -4
+            base = valore_elemento(x["base"])
+            esponente = int(x["esponente"])
+            segno_potenza = x.get("segno_potenza", 1)
+            # Calcola base^esponente per primo
+            val_potenza = base ** esponente
+            # Applica il segno esterno DOPO l'esponenziazione
+            if segno_potenza < 0:
+                val_potenza = -val_potenza
+            valore = val_potenza
         else:
             raise TypeError("Elemento non appartenente al generatore corrente.")
     elif isinstance(x, int) and not isinstance(x, bool):
@@ -246,3 +266,158 @@ def calcolo_totale(vettore: list[int | Fraction | dict]) -> int | Fraction:
     for elemento in vettore:
         totale += Fraction(valore_elemento(elemento))
     return int(totale) if totale.denominator == 1 else totale
+
+
+def scomponi_fattori_primi(valore: int | Fraction) -> dict:
+    """Scompone un valore intero o frazionato in fattori primi.
+
+    Per una frazione ``n/d`` moltiplica numeratore e denominatore per un
+    fattore composto scelto casualmente, scompone entrambi nei fattori primi
+    e distribuisce casualmente quei fattori sopra e sotto in più frazioni
+    prodotto, mantenendo invariato il valore esatto.
+
+    Per un intero compone il numero in fattori primi non banali (evitando
+    ``n * 1`` quando possibile).
+
+    Parametri:
+        valore: int | Fraction - Valore intero o frazione da scomporre.
+
+    Restituisce:
+        dict - Dizionario con la chiave ``tipo`` impostata su ``"prodotto"``
+            e il valore ``fattori`` contenente i fattori (nodi ``numero``,
+            ``frac`` o ``prodotto``) tali che il prodotto dei loro valori
+            risulti uguale a ``valore``.
+    """
+    from .generazione import espandi_con_divisione, frazione_nodo, numero, prodotto
+    from fractions import Fraction
+    import random
+
+    if isinstance(valore, Fraction):
+        n = abs(int(valore.numerator))
+        d = abs(int(valore.denominator))
+    elif isinstance(valore, int) and not isinstance(valore, bool):
+        n = abs(valore)
+        d = 1
+    else:
+        raise TypeError("Il valore deve essere un intero o una Fraction.")
+
+    # Funzione ausiliare: scomposizione in fattori primi (es. 12 -> [2, 2, 3])
+    def _fattori_primi(x: int) -> list[int]:
+        if x <= 1:
+            return []
+        fattori: list[int] = []
+        divisor = 2
+        while divisor * divisor <= x:
+            while x % divisor == 0:
+                fattori.append(divisor)
+                x //= divisor
+            divisor += 1
+        if x > 1:
+            fattori.append(x)
+        return fattori
+
+    # Per gli interi: scomporre in fattori primi non banali
+    if d == 1 and n > 1:
+        fattori_n = _fattori_primi(n)
+        # Se non c'è scomposizione (n è già primo), restituisci l'intero
+        if not fattori_n:
+            return numero(valore)
+        # Costruisci un prodotto di nodi interi dai fattori primi
+        random.shuffle(fattori_n)
+        prodotti: list[dict] = []
+        i = 0
+        while i < len(fattori_n):
+            # Raggruppa 1, 2 o 3 fattori per ogni sottoprodotto
+            gruppo_fattori = fattori_n[i:min(i + 3, len(fattori_n))]
+            i += len(gruppo_fattori)
+            val = 1
+            for f in gruppo_fattori:
+                val *= f
+            prodotti.append(numero(val))
+        return prodotto(*prodotti)
+
+    # Per le frazioni: moltiplicare per un fattore composto, scomporre,
+    # distribuire casualmente i fattori primi sopra e sotto
+    tutti_i_fattori = _fattori_primi(n) + _fattori_primi(d)
+    if len(tutti_i_fattori) < 2:
+        # Non c'è abbastanza fattori per una scomposizione interessante
+        return numero(valore) if d == 1 else frazione_nodo(n, d)
+
+    # Scegli un fattore composto k moltiplicando i primi a caso
+    random.shuffle(tutti_i_fattori)
+    k = 1
+    num_fattori_k = min(2, len(tutti_i_fattori) - 1)
+    for i in range(num_fattori_k):
+        k *= tutti_i_fattori[i]
+
+    # Moltiplica num e den per k
+    nuovo_n = n * k
+    nuovo_d = d * k
+
+    # Scomponi nuovo_n e nuovo_d nei fattori primi
+    fattori_nuovo_n = _fattori_primi(nuovo_n)
+    fattori_nuovo_d = _fattori_primi(nuovo_d)
+
+    # Distribuisci casualmente i fattori sopra e sotto in più frazioni prodotto
+    random.shuffle(fattori_nuovo_n)
+    random.shuffle(fattori_nuovo_d)
+
+    # Crea i prodotti di fattori
+    prodotti: list[dict] = []
+    # Prima frazione
+    val_n_1 = 1
+    val_d_1 = 1
+    meta_n = max(1, len(fattori_nuovo_n) // 2)
+    meta_d = max(1, len(fattori_nuovo_d) // 2)
+    for f in fattori_nuovo_n[:meta_n]:
+        val_n_1 *= f
+    for f in fattori_nuovo_d[:meta_d]:
+        val_d_1 *= f
+    if val_n_1 != 1 or val_d_1 != 1:
+        prodotti.append(
+            prodotto(frazione_nodo(val_n_1, val_d_1) if val_d_1 != 1 else numero(val_n_1))
+        )
+
+    # Seconda frazione con i fattori rimanenti
+    val_n_2 = 1
+    val_d_2 = 1
+    for f in fattori_nuovo_n[meta_n:]:
+        val_n_2 *= f
+    for f in fattori_nuovo_d[meta_d:]:
+        val_d_2 *= f
+    if val_n_2 != 1 or val_d_2 != 1:
+        prodotti.append(
+            prodotto(frazione_nodo(val_n_2, val_d_2) if val_d_2 != 1 else numero(val_n_2))
+        )
+
+    # Verifica che il prodotto abbia il valore corretto
+    val_calcolato = calcolo_totale(prodotti) if prodotti else Fraction(0)
+    val_atteso = Fraction(n, d) * Fraction(k, k)
+    if val_calcolato != val_atteso:
+        # Fallback: restituisci semplicemente la frazione moltiplicata
+        return frazione_nodo(nuovo_n, nuovo_d) if k != 1 else frazione_nodo(n, d)
+
+    return prodotto(*prodotti)
+
+
+def espandi_con_divisione(valore: int | Fraction | dict, fattore: int | Fraction) -> Fraction:
+    """Moltiplica e divide per lo stesso fattore mantenendo identico il valore esatto.
+
+    Data un valore (intero, Fraction o nodo nodo) e un fattore, restituisce
+    il valore moltiplicato per ``fattore / fattore``, che equivale all'identico
+    valore originale espresso come ``Fraction``.
+
+    Parametri:
+        valore: int | Fraction | dict - Valore o nodo ``numero``/``frac``/``prodotto``/``gruppo``.
+        fattore: int | Fraction - Fattore per moltiplicare e dividere.
+
+    Restituisce:
+        Fraction - Il valore esatto invariato (sempre uguale all'originale).
+    """
+    from .calcoli import valore_elemento
+
+    val = valore_elemento(valore)
+    fatt = Fraction(fattore)
+    # Moltiplica per fattore e divide per fattore: valore invariato
+    risultato = Fraction(val) *fatt /fatt
+    return risultato

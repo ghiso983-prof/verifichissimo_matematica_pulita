@@ -141,6 +141,24 @@ def _mostra_numero(x: Any) -> str:
         segno = mo("−") if _segno_valore(x) < 0 else ""
         corpo = segno + _corpo_frazione(x)
         return barrato(corpo) if x.get("barrato") else corpo
+    if isinstance(x, dict) and x.get("tipo") == "potenza":
+        # Nodo potenza: mostra base^esponente con eventuale segno esterno
+        base = x.get("base", 1)
+        esponente = x.get("esponente", 1)
+        segno_potenza = x.get("segno_potenza", 1)
+        # Valore della base
+        base_val = valore_elemento(base) if not isinstance(base, (int, Fraction)) else base
+        base_str = mn(abs(int(base_val))) if isinstance(base_val, (int, Fraction)) and base_val.denominator == 1 else (
+            frazione(mn(abs(int(base_val.numerator))), mn(base_val.denominator))
+            if hasattr(base_val, 'denominator') and base_val.denominator != 1 else str(base_val)
+        )
+        # Esponente
+        esp_str = mn(int(esponente))
+        # Segno esterno: se segno_potenza = -1, mostriamo il minuscolo fuori
+        if segno_potenza < 0:
+            return mo("−") + base_str + mo("^") + esp_str
+        else:
+            return base_str + mo("^") + esp_str
     if isinstance(x, dict) and isinstance(x.get("valore"), Fraction):
         resa = _mostra_numero(x["valore"])
         return barrato(resa) if x.get("barrato") else resa
@@ -209,6 +227,22 @@ def mostra_espressione(vettore: list[dict], contenitore: bool = True) -> str:
         elif tipo == "prodotto":
             segno = 1
             corpo = _mostra_prodotto(x)
+        elif tipo == "potenza":
+            # Nodo potenza: mostra base^esponente con eventuale segno esterno
+            base = x.get("base", 1)
+            esponente = x.get("esponente", 1)
+            segno_potenza = x.get("segno_potenza", 1)
+            from metodi.calcoli import valore_elemento
+            base_val = valore_elemento(base) if not isinstance(base, (int, Fraction)) else base
+            base_str = mn(abs(int(base_val))) if isinstance(base_val, int) else (
+                frazione(mn(abs(int(base_val.numerator))), mn(base_val.denominator))
+                if hasattr(base_val, 'denominator') else str(base_val)
+            )
+            esp_str = mn(int(esponente))
+            if segno_potenza < 0:
+                corpo = mo("−") + base_str + mo("^") + esp_str
+            else:
+                corpo = base_str + mo("^") + esp_str
         else:
             segno = 1
             corpo = str(x)

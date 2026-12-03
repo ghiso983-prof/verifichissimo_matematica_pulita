@@ -1,6 +1,6 @@
 LIBRERIA somme_prodotti_frazioni_shuffle
   NOME "Somme e prodotti di frazioni (mescolati)"
-  DESCRIZIONE "Espressioni numeriche con somme di frazioni, prodotti e parentesi con ordine casuale degli addendi e dei fattori, denominatori controllati da max_den."
+  DESCRIZIONE "Espressioni numeriche con somme di frazioni, prodotti e parentesi con ordine casuale degli addendi e dei fattori, con denominatori composti solo di potenze dei semi primi 2 e 5 entro max_den (default 33)."
   VERSIONE 1
 
   METODI ESTERNI
@@ -24,7 +24,7 @@ LIBRERIA somme_prodotti_frazioni_shuffle
       modalita = "totale"
       tipo_numero = "frazioni"
       mescola = true
-      max_den = 40
+      max_den = 33
     FINE DATI
     CODICE
 def genera(dati):
@@ -46,7 +46,7 @@ FINE CODICE
       modalita = "livelli"
       tipo_numero = "frazioni"
       mescola = true
-      max_den = 40
+      max_den = 33
     FINE DATI
     CODICE
 def genera(dati):
@@ -85,7 +85,7 @@ FINE CODICE
       modalita = "passo"
       tipo_numero = "frazioni"
       mescola = true
-      max_den = 40
+      max_den = 33
     FINE DATI
     CODICE
 def genera(dati):
@@ -124,7 +124,7 @@ FINE CODICE
       modalita = "totale"
       tipo_numero = "frazioni"
       mescola = true
-      max_den = 40
+      max_den = 33
     FINE DATI
     CODICE
 def genera(dati):
@@ -146,7 +146,7 @@ FINE CODICE
       modalita = "livelli"
       tipo_numero = "frazioni"
       mescola = true
-      max_den = 40
+      max_den = 33
     FINE DATI
     CODICE
 def genera(dati):
@@ -185,7 +185,7 @@ FINE CODICE
       modalita = "passo"
       tipo_numero = "frazioni"
       mescola = true
-      max_den = 40
+      max_den = 33
     FINE DATI
     CODICE
 def genera(dati):
